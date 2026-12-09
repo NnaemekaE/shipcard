@@ -1,0 +1,255 @@
+{
+  "$defs": {
+    "NumberRef": {
+      "additionalProperties": false,
+      "properties": {
+        "derived": {
+          "anyOf": [
+            {
+              "const": "pct_change",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Derived"
+        },
+        "fact_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fact Id"
+        },
+        "from_ids": {
+          "description": "[new, old] for pct_change",
+          "items": {
+            "type": "string"
+          },
+          "title": "From Ids",
+          "type": "array"
+        },
+        "precision": {
+          "description": "Rounding step of the stated number.",
+          "exclusiveMinimum": 0,
+          "title": "Precision",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "USD",
+            "percent"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "description": "The number as stated, in base units (USD, percent).",
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "precision"
+      ],
+      "title": "NumberRef",
+      "type": "object"
+    },
+    "PersonRef": {
+      "additionalProperties": false,
+      "properties": {
+        "fact_id": {
+          "title": "Fact Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "fact_id"
+      ],
+      "title": "PersonRef",
+      "type": "object"
+    },
+    "Sentence": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "disclosure_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "thin_coverage",
+                "no_recent_events",
+                "conflicting_figures",
+                "persona_not_on_record",
+                "unresolved_account"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Disclosure Kind"
+        },
+        "flag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Flag"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "claim",
+            "disclosure",
+            "risk",
+            "framing",
+            "question"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "numbers": {
+          "items": {
+            "$ref": "#/$defs/NumberRef"
+          },
+          "title": "Numbers",
+          "type": "array"
+        },
+        "optional": {
+          "default": false,
+          "title": "Optional",
+          "type": "boolean"
+        },
+        "people": {
+          "items": {
+            "$ref": "#/$defs/PersonRef"
+          },
+          "title": "People",
+          "type": "array"
+        },
+        "section": {
+          "enum": [
+            "headline",
+            "leadership",
+            "recent_filings",
+            "financials",
+            "risks",
+            "questions"
+          ],
+          "title": "Section",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "section",
+        "kind",
+        "text"
+      ],
+      "title": "Sentence",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "account": {
+      "title": "Account",
+      "type": "string"
+    },
+    "as_of": {
+      "title": "As Of",
+      "type": "string"
+    },
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "meeting_role": {
+      "title": "Meeting Role",
+      "type": "string"
+    },
+    "run": {
+      "title": "Run",
+      "type": "integer"
+    },
+    "sentences": {
+      "items": {
+        "$ref": "#/$defs/Sentence"
+      },
+      "title": "Sentences",
+      "type": "array"
+    },
+    "user_persona": {
+      "enum": [
+        "AE",
+        "SE",
+        "CRO"
+      ],
+      "title": "User Persona",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "workflow": {
+      "const": "exec_prep",
+      "default": "exec_prep",
+      "title": "Workflow",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "version",
+    "run",
+    "account",
+    "as_of",
+    "meeting_role",
+    "user_persona",
+    "sentences"
+  ],
+  "title": "exec_prep brief (output contract)",
+  "type": "object"
+}
