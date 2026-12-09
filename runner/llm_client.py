@@ -247,6 +247,21 @@ class CachedClient:
         return rec
 
 
+def require_credentials(provider: Provider, offline: bool) -> None:
+    """Fail early, in plain words, when a live run has no key. Offline replay needs none."""
+    if offline:
+        return
+    if provider.name == "anthropic" and not (
+        os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
+    ):
+        raise LLMError(
+            "ANTHROPIC_API_KEY is not set. make llm needs a funded key; set "
+            "SHIPCARD_LLM_OFFLINE=1 to replay cache/llm without one."
+        )
+    if provider.name == "openai_compatible" and not getattr(provider, "api_key", None):
+        raise LLMError("OPENAI_API_KEY is not set. make llm needs a funded key.")
+
+
 def provider_from_env() -> Provider:
     name = os.environ.get("SHIPCARD_PROVIDER", "anthropic")
     if name == "anthropic":
