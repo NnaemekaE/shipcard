@@ -49,3 +49,22 @@ def test_readme_opens_with_the_decision_then_the_card() -> None:
     block = extract_block(readme) or ""
     assert block.lstrip().startswith(START) and "**Verdict: " in block.split("\n")[2]
     assert "reports/card_v1_v2.md" in readme.split("## What is real")[0]
+
+
+def test_changed_paths_keeps_the_first_path_whole(tmp_path) -> None:
+    """A porcelain line starts with a space for a modified file; stripping it would turn
+    "RESULTS.md" into "ESULTS.md" and count the file as an unexpected change."""
+    import subprocess
+
+    from runner.results import changed_paths, porcelain_paths
+
+    assert porcelain_paths(" M RESULTS.md\n M README.md\n?? x/new.txt\n") == {
+        "RESULTS.md",
+        "README.md",
+        "x/new.txt",
+    }
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    assert changed_paths(tmp_path) == set()
+    (tmp_path / "RESULTS.md").write_text("x\n")
+    (tmp_path / "new.txt").write_text("y\n")
+    assert changed_paths(tmp_path) == {"RESULTS.md", "new.txt"}

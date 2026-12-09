@@ -340,16 +340,30 @@ def _run(cmd: list[str]) -> str:
         return "unavailable"
 
 
+def changed_paths(repo=REPO) -> set[str]:
+    """Paths that differ from HEAD, untracked files included. Porcelain lines are
+    `XY path`; the first line's leading space must survive, so the output is not stripped."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {"(git status unavailable)"}
+    return porcelain_paths(out)
+
+
+def porcelain_paths(out: str) -> set[str]:
+    return {line[3:] for line in out.splitlines() if len(line) > 3}
+
+
 def provenance() -> str:
     sha = _run(["git", "-C", str(REPO), "rev-parse", "HEAD"])
     # RESULTS.md and README.md are what this command writes; any other change means the
     # numbers come from code or outputs that are not in the commit named above.
-    status = _run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=all"])
-    dirty = [
-        line
-        for line in status.splitlines()
-        if line.strip() and line[3:] not in {"RESULTS.md", "README.md"}
-    ]
+    dirty = changed_paths() - {"RESULTS.md", "README.md"}
     cfg = load_sampler_config()
     tools = [
         f"python {platform.python_version()}",
