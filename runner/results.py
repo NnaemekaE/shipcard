@@ -423,12 +423,16 @@ def build_block() -> str:
     a(f"- Contamination probe: {contamination()}")
     imported = [j for j in card["judges"] if j["imported"]]
     upstream = pd.Series([j["upstream_status"] for j in card["judges"]]).value_counts()
+    status_counts = ", ".join(f"{st} {n}" for st, n in sorted(upstream.items()))
     a(
-        f"- Judge criteria: {len(imported)} imported of {len(card['judges'])} listed "
-        f"({import_status()['accepted_judges']}); upstream status: "
-        + ", ".join(f"{st} {n}" for st, n in sorted(upstream.items()))
-        + ". Only ACCEPTED criteria are imported, and they stay advisory."
-        + (" Pending human labels upstream." if "PENDING_LABELS" in upstream.index else "")
+        f"- Judge criteria: {len(imported)} of {len(card['judges'])} listed are ACCEPTED "
+        f"upstream and enter the gate (file {import_status()['accepted_judges']}; upstream "
+        f"status: {status_counts}). An ACCEPTED criterion would stay advisory."
+        + (
+            " The rest are pending human labels upstream."
+            if "PENDING_LABELS" in upstream.index
+            else ""
+        )
     )
     a(
         "- H1 deployment-lead read-through: pending human labels "
