@@ -1,5 +1,7 @@
 # Run the shipcard gate on a Workflow Card and report the verdict.
 # Offline: it reads the committed fixture and eval set, never a model or a remote dataset.
+# The card, baseline, and candidate inputs pick the card file and two of its versions; in this
+# repository that is the v1 versus v2 demo.
 name: shipcard gate
 description: >
   Rebuild the fact index, cases, traces, and release card for a workflow, then report the

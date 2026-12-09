@@ -1,4 +1,7 @@
 # Post the release card on pull requests that change a Workflow Card.
+# DEMO wiring: this repository's card holds two fixed versions, so the gate always compares
+# v1 (baseline) with v2 (the planted regression). A workflow repository would gate the base
+# branch's version against the head's; see "Using the gate elsewhere" in the README.
 # The workflow token writes the comment; on pull requests from forks it is read-only, so the
 # comment step fails there while the gate and the job summary still run.
 name: shipcard
@@ -17,13 +20,16 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
+          version: "0.5.28"
           python-version: "3.12"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
 
       - name: shipcard gate
         id: shipcard

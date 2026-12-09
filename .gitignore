@@ -20,3 +20,7 @@ data/fixture/fact_index.jsonl
 data/user/
 
 .DS_Store
+
+# Local secrets (API keys) never leave the machine
+.env
+.env.*

@@ -17,14 +17,20 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v6
+      # Full history: the hygiene test reads every commit message, and RESULTS.md names a SHA.
+      - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+
+      # uv and Rust are pinned to the versions RESULTS.md was produced with.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.5.28"
           python-version: "3.12"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.100.1"
           components: clippy, rustfmt
 
       - name: sync
@@ -54,5 +60,7 @@ jobs:
       - name: README and RESULTS drift
         run: make results-check
 
+      # The whole tree, untracked files included: a regenerated file that differs, or a new
+      # file the pipeline wrote and nobody committed, fails here.
       - name: committed outputs match the pipeline
-        run: git diff --exit-code -- evals site reports workflows/exec_prep/CARD.md
+        run: uv run --locked python -m runner.drift
