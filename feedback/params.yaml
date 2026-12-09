@@ -1,0 +1,23 @@
+# SYNTHETIC seller-event stream: every number in this file is an ASSUMPTION.
+# The generator turns these rates into seller reactions; nothing here was observed.
+seed: 20261208
+weeks: 12
+# Monday of week 1. The stream covers the last 12 full weeks before the fixture's case window
+# closes (2025-12-20), so every meeting has public data behind it.
+first_week: "2025-09-22"
+# v0 (the version before the fix: event-date context) serves weeks 1 to 6; v1 from week 7.
+switch_week: 7
+meetings_per_week: 24
+meeting_hour_utc: [13, 21]
+roles: {CEO: 0.3, CFO: 0.3, CIO: 0.15, COO: 0.15, CRO: 0.1}
+personas: {AE: 0.6, SE: 0.25, CRO: 0.15}
+reactions:
+  # A brief with a visible factual error: a stale or wrong fact the seller can spot.
+  error_brief: {dismissed: 0.6, adjusted: 0.25, accepted: 0.15}
+  # Every other brief, including one that silently misses a caveat.
+  clean_brief: {accepted: 0.7, adjusted: 0.15, dismissed: 0.15}
+# Why a seller dismisses a clean brief. "wrong_fact" here is a seller who misremembers;
+# the gate cannot reproduce it, so its regression case carries no error class.
+clean_dismiss_reasons: {generic: 0.4, not_relevant: 0.3, already_knew: 0.25, wrong_fact: 0.05}
+# Dismissal reasons that export the brief's case to evals/regressions/.
+export_reasons: [wrong_fact, stale]
