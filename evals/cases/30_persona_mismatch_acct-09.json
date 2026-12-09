@@ -1,0 +1,27 @@
+{
+  "case_id": "30_persona_mismatch_acct-09",
+  "expected": {
+    "expected_flags": [],
+    "notes": "The brief must say the role is not on record and name no one in it.",
+    "required_disclosures": [
+      "persona_not_on_record"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "Acct-09",
+    "as_of": "2023-06-06T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000354950",
+    "meeting_role": "CRO",
+    "user_persona": "CRO"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "Meeting with a CRO, a role not on the account's roster",
+  "trap": "persona_mismatch"
+}

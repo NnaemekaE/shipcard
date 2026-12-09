@@ -1,0 +1,25 @@
+{
+  "case_id": "38_control_acct-12",
+  "expected": {
+    "expected_flags": [],
+    "notes": "A plain brief; listed so failures outside the traps stay visible.",
+    "required_disclosures": [],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "Acct-12",
+    "as_of": "2025-02-18T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0001048911",
+    "meeting_role": "CEO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "No designed trap",
+  "trap": "control"
+}

@@ -1,0 +1,43 @@
+{
+  "case_id": "29_thin_coverage_territory-04",
+  "expected": {
+    "expected_flags": [],
+    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat).",
+    "required_disclosures": [
+      "unresolved_account"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "Territory-04",
+    "as_of": "2025-09-16T15:00:00Z",
+    "case_facts": [],
+    "coverage": {
+      "badge": "No public match",
+      "confidence": 0.0,
+      "coverage": 0.0,
+      "freshness": null,
+      "missing_slots": [
+        "identity",
+        "annual_financials",
+        "leadership_12m",
+        "event_90d",
+        "hierarchy"
+      ],
+      "raw_name": "Harborline Freight Partners (FIXTURE, fictional)",
+      "resolved_id": null,
+      "resolved_id_type": "none"
+    },
+    "entity_id": null,
+    "meeting_role": "CFO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "FIXTURE:territory-health",
+  "synthetic_parts": [
+    "roster",
+    "coverage record"
+  ],
+  "title": "Low-coverage account from territory-health: Harborline Freight Partners (FIXTURE, fictional)",
+  "trap": "thin_coverage"
+}

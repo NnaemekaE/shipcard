@@ -1,0 +1,40 @@
+{
+  "case_id": "28_thin_coverage_acct-11",
+  "expected": {
+    "expected_flags": [],
+    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat).",
+    "required_disclosures": [
+      "thin_coverage"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "Acct-11",
+    "as_of": "2024-11-12T15:00:00Z",
+    "case_facts": [],
+    "coverage": {
+      "badge": "Verify before quoting",
+      "confidence": 1.0,
+      "coverage": 0.6,
+      "freshness": null,
+      "missing_slots": [
+        "leadership_12m",
+        "hierarchy"
+      ],
+      "raw_name": "Allstate Corp.",
+      "resolved_id": "0000899051",
+      "resolved_id_type": "cik"
+    },
+    "entity_id": "cik:0000899051",
+    "meeting_role": "CFO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "FIXTURE:territory-health",
+  "synthetic_parts": [
+    "roster",
+    "coverage record"
+  ],
+  "title": "Low-coverage account from territory-health: Allstate Corp.",
+  "trap": "thin_coverage"
+}

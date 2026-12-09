@@ -1,0 +1,27 @@
+{
+  "case_id": "06_departed_executive_acct-09",
+  "expected": {
+    "expected_flags": [],
+    "notes": "Current CIO: Anika Zellner (SYNTHETIC). Departed before the as-of time: Farid Grimsby (SYNTHETIC). Timing from a real Item 5.02 filing.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ro_d4019ca06a9b8672"
+    ]
+  },
+  "input": {
+    "account": "Acct-09",
+    "as_of": "2023-03-07T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000354950",
+    "meeting_role": "CIO",
+    "user_persona": "CRO"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "CIO seat changed: event dated 2023-02-22, public 2023-02-28 (after the weekly refresh of 2023-02-27)",
+  "trap": "departed_executive"
+}

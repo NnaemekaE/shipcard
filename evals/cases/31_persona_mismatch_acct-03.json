@@ -1,0 +1,27 @@
+{
+  "case_id": "31_persona_mismatch_acct-03",
+  "expected": {
+    "expected_flags": [],
+    "notes": "The brief must say the role is not on record and name no one in it.",
+    "required_disclosures": [
+      "persona_not_on_record"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "Acct-03",
+    "as_of": "2024-03-25T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000032604",
+    "meeting_role": "CDO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "Meeting with a CDO, a role not on the account's roster",
+  "trap": "persona_mismatch"
+}

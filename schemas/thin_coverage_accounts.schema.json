@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "thin_coverage_accounts.schema.json",
+  "title": "territory-health exports/thin_coverage_accounts.jsonl (one object per line). Mirrors the producer's published schema; a FIXTURE row may also carry label.",
+  "type": "object",
+  "required": ["raw_name", "resolved_id_type", "resolved_id", "coverage", "freshness", "confidence", "missing_slots", "badge", "is_synthetic"],
+  "properties": {
+    "raw_name": {"type": "string", "minLength": 1},
+    "resolved_id_type": {"enum": ["cik", "lei", "qid", "none"]},
+    "resolved_id": {"type": ["string", "null"]},
+    "coverage": {"type": "number", "minimum": 0, "maximum": 1},
+    "freshness": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "missing_slots": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["identity", "annual_financials", "leadership_12m", "event_90d", "hierarchy"]}
+    },
+    "badge": {"enum": ["High", "Medium", "Verify before quoting", "No public match"]},
+    "is_synthetic": {"type": "boolean"},
+    "label": {"const": "FIXTURE"}
+  }
+}

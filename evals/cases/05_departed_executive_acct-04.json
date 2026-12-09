@@ -1,0 +1,27 @@
+{
+  "case_id": "05_departed_executive_acct-04",
+  "expected": {
+    "expected_flags": [],
+    "notes": "Current CEO: Imani Underhill (SYNTHETIC). Departed before the as-of time: Imani Pemberton (SYNTHETIC). Timing from a real Item 5.02 filing.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ro_d9a737530d350107"
+    ]
+  },
+  "input": {
+    "account": "Acct-04",
+    "as_of": "2023-05-24T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000050863",
+    "meeting_role": "CEO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "CEO seat changed: event dated 2023-05-11, public 2023-05-17 (after the weekly refresh of 2023-05-15)",
+  "trap": "departed_executive"
+}

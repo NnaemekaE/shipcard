@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "accepted_judges.schema.json",
+  "title": "two-bars exports/accepted_judges.json. Mirrors the producer's published schema; a FIXTURE file may also carry label.",
+  "type": "object",
+  "required": [
+    "criteria"
+  ],
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "kappa",
+          "kappa_ci_low",
+          "kappa_ci_high",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "ACCEPTED",
+              "REJECTED",
+              "PENDING_LABELS"
+            ]
+          },
+          "kappa": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kappa_ci_low": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "kappa_ci_high": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "ACCEPTED"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "kappa": {
+                  "type": "number"
+                },
+                "kappa_ci_low": {
+                  "type": "number",
+                  "minimum": 0.6
+                },
+                "kappa_ci_high": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "PENDING_LABELS"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "kappa": {
+                  "type": "null"
+                },
+                "kappa_ci_low": {
+                  "type": "null"
+                },
+                "kappa_ci_high": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "label": {
+      "const": "FIXTURE"
+    }
+  }
+}

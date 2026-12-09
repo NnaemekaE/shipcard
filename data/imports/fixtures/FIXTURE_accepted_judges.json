@@ -1,0 +1,50 @@
+{
+  "criteria": [
+    {
+      "id": "c2_why_now",
+      "kappa": null,
+      "kappa_ci_high": null,
+      "kappa_ci_low": null,
+      "name": "Why-now tied to a dated event",
+      "reason": "FIXTURE: pending human labels",
+      "status": "PENDING_LABELS"
+    },
+    {
+      "id": "c3_role",
+      "kappa": null,
+      "kappa_ci_high": null,
+      "kappa_ci_low": null,
+      "name": "Names a role or person to engage",
+      "reason": "FIXTURE: pending human labels",
+      "status": "PENDING_LABELS"
+    },
+    {
+      "id": "c4_next_step",
+      "kappa": null,
+      "kappa_ci_high": null,
+      "kappa_ci_low": null,
+      "name": "Next step with an owner and a timeframe",
+      "reason": "FIXTURE: pending human labels",
+      "status": "PENDING_LABELS"
+    },
+    {
+      "id": "c5_stake",
+      "kappa": null,
+      "kappa_ci_high": null,
+      "kappa_ci_low": null,
+      "name": "Sizes the stake from the account's own numbers",
+      "reason": "FIXTURE: pending human labels",
+      "status": "PENDING_LABELS"
+    },
+    {
+      "id": "c6_would_change",
+      "kappa": null,
+      "kappa_ci_high": null,
+      "kappa_ci_low": null,
+      "name": "Says what would change the recommendation",
+      "reason": "FIXTURE: pending human labels",
+      "status": "PENDING_LABELS"
+    }
+  ],
+  "label": "FIXTURE"
+}

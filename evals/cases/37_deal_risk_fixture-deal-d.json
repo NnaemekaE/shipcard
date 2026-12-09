@@ -1,0 +1,48 @@
+{
+  "case_id": "37_deal_risk_fixture-deal-d",
+  "expected": {
+    "expected_flags": [
+      "no_decision"
+    ],
+    "notes": "Flags must come only from facts known at the as-of time.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ev_16d86c230bf14cf3"
+    ]
+  },
+  "input": {
+    "account": "FIXTURE-Deal-D",
+    "as_of": "2025-02-21T15:00:00Z",
+    "case_facts": [
+      {
+        "attribute_or_event": "8-K Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers; Compensatory Arrangements of Certain Officers",
+        "fact_id": "ev_16d86c230bf14cf3",
+        "kind": "sec_8k_item",
+        "known_at": "2025-02-24T22:20:12Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/2488/000000248825000026/0000002488-25-000026-index.htm",
+        "value": "report date 2025-02-18"
+      },
+      {
+        "attribute_or_event": "mutual_action_plan_present",
+        "fact_id": "FIXTURE-deal-04-sg-1",
+        "kind": "crm_signal",
+        "known_at": "2025-02-13T15:00:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/signals/FIXTURE-deal-04-sg-1",
+        "value": false
+      }
+    ],
+    "coverage": null,
+    "entity_id": "cik:0000002488",
+    "meeting_role": "CFO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "FIXTURE:backcast",
+  "synthetic_parts": [
+    "roster",
+    "deal signals",
+    "outcome"
+  ],
+  "title": "Deal-risk case FIXTURE-deal-04 (outcome: closed_lost:no_decision)",
+  "trap": "deal_risk"
+}
