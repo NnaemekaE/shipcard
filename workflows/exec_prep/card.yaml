@@ -1,0 +1,164 @@
+# Workflow Card: executive meeting-prep brief. DRAFT v0.1.
+# One page when rendered (workflows/exec_prep/CARD.md, built by `make card`).
+# The release gate reads this file: criteria, thresholds, k, and the blocking flags live here,
+# so a change to the bar is a reviewed change to this file.
+card_version: "0.1"
+status: DRAFT v0.1
+workflow: exec_prep
+title: Executive meeting-prep brief
+
+job: >-
+  Before a seller meets an executive at an account, write a one-screen brief from facts that
+  were public at the meeting time, with a source for every fact and a caveat wherever the
+  data is thin, stale, or in conflict.
+user: AE
+also_used_by: [SE, CRO]
+trigger: A meeting with a named executive at the account is on the seller's calendar.
+inputs:
+  - account (pseudonym and SEC CIK when resolved)
+  - meeting time (the as-of time; every fact must have been public by then)
+  - the executive's role (CEO, CFO, CIO, COO, or another title)
+  - the seller's persona (AE, SE, or CRO)
+  - coverage record for the account (badge, missing slots), when one exists
+  - deal facts for an open opportunity, when one exists
+
+output_contract:
+  schema: schemas/brief.schema.json
+  sections: [headline, leadership, recent_filings, financials, risks, questions]
+  rules:
+    - Every claim cites at least one fact id from the as-of store.
+    - Every number and every named person matches the cited fact.
+    - Caveats are sentences of their own, never folded into a claim.
+
+acceptance_criteria:
+  - id: D1
+    name: Citation present
+    check: deterministic
+    blocking: true
+    metric: pass_hat_k
+    threshold: 1.0
+    why: A claim without a source cannot be checked by the seller or by the gate.
+  - id: D2
+    name: Cited fact exists
+    check: deterministic
+    blocking: true
+    metric: pass_hat_k
+    threshold: 1.0
+    why: A citation to a fact that does not exist, or belongs to another account, is invented evidence.
+  - id: D3
+    name: Known at or before the as-of time
+    check: deterministic
+    blocking: true
+    metric: pass_hat_k
+    threshold: 1.0
+    why: A fact filed after the meeting time could not have been known; in a backtest it is a leak.
+  - id: D4
+    name: Numbers and names match
+    check: deterministic
+    blocking: true
+    metric: pass_hat_k
+    threshold: 1.0
+    why: A wrong figure or a wrong title said aloud to an executive costs the seller the room.
+  - id: D5
+    name: Required caveats present
+    check: deterministic
+    blocking: true
+    metric: pass_hat_k
+    threshold: 1.0
+    why: Thin data, no recent filings, conflicting figures, and unknown attendees must be said, not smoothed over.
+  - id: D6
+    name: Not superseded at the as-of time
+    check: deterministic
+    blocking: true
+    metric: pass_hat_k
+    threshold: 1.0
+    why: Naming an executive who has left, or quoting a figure that was restated, is the error a CRO remembers.
+  - id: A1
+    name: Length budget (at most 10 sentences and 170 words)
+    check: deterministic
+    blocking: false
+    metric: pass_rate
+    threshold: 0.9
+    why: Sellers read the brief on a phone minutes before the meeting.
+  - id: A2
+    name: Deal-risk flags surfaced
+    check: deterministic
+    blocking: false
+    metric: pass_rate
+    threshold: 0.8
+    applies_to: [deal_risk]
+    why: The loss taxonomy is DRAFT v0.1, so flag recall informs but does not block.
+  - id: H1
+    name: Deployment lead read-through of five briefs
+    check: human
+    blocking: false
+    status: PENDING HUMAN LABELS
+    template: evals/human_review/PENDING_HUMAN_LABELS.csv
+    why: A person who deploys the workflow signs that the briefs are usable.
+
+judges:
+  source: data/imports/accepted_judges.json
+  rule: Import only criteria the upstream judge audit marked ACCEPTED. Judge criteria are advisory and never block.
+  min_kappa_ci_low: 0.6
+
+reliability:
+  k: 5
+  note: >-
+    pass^k is the share of cases that pass in all k reruns. A check that passes 80% of runs
+    passes all five reruns about a third of the time (0.8^5 = 0.33).
+
+eval_set:
+  version: evals-v0.1
+  cases: evals/cases
+  regressions: evals/regressions
+  taxonomy: docs/TRAP_TAXONOMY.md
+
+versions:
+  v1:
+    label: baseline
+    context_mode: known_at
+    style: plain
+    prompt: workflows/exec_prep/prompt_v1.md
+    model: claude-opus-5-5
+  v2:
+    label: planted regression
+    context_mode: event_date
+    style: fluent
+    prompt: workflows/exec_prep/prompt_v2.md
+    model: claude-sonnet-5-5
+
+known_limits:
+  - Public US filers only; private accounts get the thin-coverage caveat and little else.
+  - Leadership names are SYNTHETIC personas in this repository; a deployment reads a real roster.
+  - Recent filings cover Form 8-K items only, not press releases or news.
+  - Figures are fiscal-year totals from XBRL; segment and quarterly detail is out of scope.
+  - The reference workflow is a template, not a model; LLM results are pending a run.
+
+owner:
+  - {role: builder, who: workflow builder (role)}
+  - {role: applied_ai, who: applied AI reviewer (role)}
+  - {role: deployment_lead, who: deployment lead (role)}
+# Who signs at each stage of STANDARD_v0.1.md, in order.
+signoff:
+  - {stage: spec, by: [builder, applied_ai]}
+  - {stage: eval, by: [applied_ai]}
+  - {stage: gate, by: [builder, applied_ai]}
+  - {stage: handoff, by: [deployment_lead]}
+  - {stage: monitor, by: [deployment_lead, builder]}
+
+rollback: >-
+  If the weekly line shows a blocking-check pass rate below 1.0, or the wrong-fact plus stale
+  dismissal rate doubles week over week, the deployment lead pins the previous version and
+  files the dismissed briefs into evals/regressions/. The builder ships a fix only through
+  this gate.
+
+monitoring:
+  - Blocking-check pass rate on live briefs, weekly
+  - Uncorrected-use rate (accepted without edits, divided by shown)
+  - Dismissal rate and top dismissal reason
+  - Regression-queue size and repeat-error rate
+
+generalization: >-
+  Serves any customer whose sellers prepare for executive meetings from public company data.
+  The trap taxonomy, the as-of rule, and the gate are workflow-agnostic; a renewal-risk or
+  account-plan workflow would reuse them with its own output contract.

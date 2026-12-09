@@ -1,0 +1,15 @@
+# SYNTHETIC nondeterminism for the reference workflow (ASSUMPTION parameters).
+# Until an LLM run exists, the k reruns of each case differ only through these draws.
+# Results computed on them are SYNTHETIC: they show how the gate handles variance, not how
+# any model varies.
+seed: 20261208
+k: 5
+# Chance that an optional sentence (a second or third filing, the second figure, the
+# discovery question) is left out of a run. Applies to every version.
+p_omit_optional: 0.25
+# Chance that a required caveat (thin coverage, no recent filings, conflicting figures, a role
+# not on record, an unresolved account) is dropped from a run, by writing style. The planted
+# fluency change in v2 smooths caveats away; the plain style never drops them.
+p_drop_disclosure:
+  plain: 0.0
+  fluent: 0.2
