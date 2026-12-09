@@ -1,0 +1,28 @@
+{
+  "commit": "5f2caabe0734768d6c92637fe2fd6e74a21c20d2",
+  "method": "git -C backcast archive asofkit-v0.1.0 data/public",
+  "note": "Real SEC EDGAR data, filtered to 12 companies. Unchanged values.",
+  "source_repo": "backcast",
+  "tag": "asofkit-v0.1.0",
+  "tickers": [
+    "AMD",
+    "INTC",
+    "MU",
+    "MMM",
+    "EMR",
+    "CAT",
+    "JNJ",
+    "PFE",
+    "PEP",
+    "HD",
+    "FDX",
+    "ALL"
+  ],
+  "upstream_sha256": {
+    "data/public/edgar_events.parquet": "bcfcab3c201455e811780c1bfe318f5cd6e10750e4ac662b4dc21a5779d3e647",
+    "data/public/entities.parquet": "144ab8a032c17649b2e464877976c1dfa2b56c826aafa7e1a00939747ca021f5",
+    "data/public/filings.parquet": "4558f45c71fe320ff802fa301f6350865386f6a19e600b00517fce80026dcc5b",
+    "data/public/universe.csv": "5667821ec10a25dc04ababd28fe03d3e602e24db7ebc2913450a91bdc9624a2d",
+    "data/public/xbrl_facts.parquet": "7d90f4930bdf25991f6d723314d255e1db8e0eeaede93a16421390dba8ec2a5d"
+  }
+}
