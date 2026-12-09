@@ -11,8 +11,11 @@ generates SYNTHETIC personas:
   The change takes the filing's real event date and real known_at, and links to the real
   filing as its timing source.
 
-Names, roles, and successions are SYNTHETIC. The real filing supplies only the dates and the
-link; what the filing actually says is not represented anywhere in this repository.
+Names, roles, and successions are SYNTHETIC. A persona is a label such as
+"CFO-08 (SYNTHETIC)", never a plausible human name. The real filing supplies only the dates
+and the link. It is used only for its dates: the seat, the role, and the people are
+SYNTHETIC, and the filing does not describe this change (it may concern a different officer
+or a director). What the filing actually says is not represented anywhere in this repository.
 """
 
 from __future__ import annotations
@@ -37,75 +40,9 @@ BASELINE_KNOWN_AT = pd.Timestamp("2023-01-01T05:00:00Z")  # SYNTHETIC: roster on
 BASELINE_EVENT_DATE = "2022-12-30"
 ROSTER_FILE = "roster_SYNTHETIC.parquet"
 
-# Invented given names and family names. Combinations are SYNTHETIC personas.
-FIRST = [
-    "Avery",
-    "Blake",
-    "Camille",
-    "Dorian",
-    "Elena",
-    "Farid",
-    "Greta",
-    "Hugo",
-    "Imani",
-    "Jonah",
-    "Keira",
-    "Lucas",
-    "Mara",
-    "Nikhil",
-    "Odette",
-    "Priya",
-    "Quentin",
-    "Rosa",
-    "Soren",
-    "Talia",
-    "Umar",
-    "Vera",
-    "Wes",
-    "Xiomara",
-    "Yusuf",
-    "Zara",
-    "Anika",
-    "Bram",
-    "Celeste",
-    "Dmitri",
-    "Esme",
-    "Felix",
-]
-LAST = [
-    "Achterberg",
-    "Bellweather",
-    "Castellane",
-    "Dunmore",
-    "Eskridge",
-    "Fairholm",
-    "Galloway",
-    "Hartigan",
-    "Ingersoll",
-    "Jessup",
-    "Kestrel",
-    "Lindqvist",
-    "Marchetti",
-    "Northcote",
-    "Okafor",
-    "Pemberton",
-    "Quarles",
-    "Ravensworth",
-    "Stroud",
-    "Thorvald",
-    "Underhill",
-    "Varga",
-    "Whitcombe",
-    "Yardley",
-    "Zellner",
-    "Ashdown",
-    "Brightwater",
-    "Coldfield",
-    "Danforth",
-    "Elsworth",
-    "Fenwick",
-    "Grimsby",
-]
+# Persona labels are a role and a sequence number per role, marked SYNTHETIC in the name
+# itself, so no generated person can be mistaken for a real executive of a real company.
+NAME_FORMAT = "{role}-{n:02d} (SYNTHETIC)"
 
 COLUMNS = [
     "fact_id",
@@ -131,16 +68,14 @@ def roster_fact_id(entity_id: str, role: str, accession: str, person: str) -> st
 
 
 class _Names:
-    def __init__(self) -> None:
-        pool = [f"{f} {last}" for f in FIRST for last in LAST]
-        order = _rng("names").permutation(len(pool))
-        self._pool = [pool[i] for i in order]
-        self._i = 0
+    """Hands out SYNTHETIC persona labels, numbered per role in order of first appearance."""
 
-    def next(self) -> str:
-        name = self._pool[self._i]
-        self._i += 1
-        return name
+    def __init__(self) -> None:
+        self._n: dict[str, int] = {}
+
+    def next(self, role: str) -> str:
+        self._n[role] = self._n.get(role, 0) + 1
+        return NAME_FORMAT.format(role=role, n=self._n[role])
 
 
 def build_roster(events: pd.DataFrame, entity_ids: list[str]) -> pd.DataFrame:
@@ -149,7 +84,7 @@ def build_roster(events: pd.DataFrame, entity_ids: list[str]) -> pd.DataFrame:
     holder: dict[tuple[str, str], str] = {}
     for eid in sorted(entity_ids):
         for role in ROLES:
-            person = names.next()
+            person = names.next(role)
             holder[(eid, role)] = person
             rows.append(
                 {
@@ -176,7 +111,7 @@ def build_roster(events: pd.DataFrame, entity_ids: list[str]) -> pd.DataFrame:
         if rng.random() >= P_ASSIGN:
             continue
         role = ROLES[int(rng.integers(len(ROLES)))]
-        person = names.next()
+        person = names.next(role)
         prev = holder[(r.entity_id, role)]
         holder[(r.entity_id, role)] = person
         rows.append(

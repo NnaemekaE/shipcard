@@ -7,7 +7,15 @@ from collections import Counter
 
 import pandas as pd
 
-from runner.cases import LABELS, PLAN, load_cases
+from runner.cases import (
+    LABELS,
+    LABELS_FIXTURE,
+    PLAN,
+    THIN_BADGES,
+    THIN_COVERAGE_BELOW,
+    _is_thin,
+    load_cases,
+)
 from runner.paths import CASES, REGRESSIONS
 from runner.run import all_cases, load_regressions
 from runner.store import Fixture
@@ -29,9 +37,38 @@ def test_case_ids_are_unique_and_match_file_names() -> None:
 
 
 def test_labels_are_known_by_construction_not_hand_annotated() -> None:
+    """Real-data cases say so; a case built from a FIXTURE stand-in says its labels hold by
+    construction of the stand-in, not by any check of the real producer data."""
+    assert LABELS == "known by construction, not hand-annotated"
     for c in all_cases():
-        assert c["labels"] == LABELS == "known by construction, not hand-annotated"
+        fixture = str(c.get("source", "")).startswith("FIXTURE")
+        assert c["labels"] == (LABELS_FIXTURE if fixture else LABELS), c["case_id"]
         assert c["synthetic_parts"], f"{c['case_id']} must say which parts are SYNTHETIC"
+    assert sum(str(c.get("source", "")).startswith("FIXTURE") for c in load_cases()) == 8
+
+
+def test_label_rules_are_written_apart_from_the_workflow() -> None:
+    """The answer key does not call the workflow's own caveat rule, so a workflow bug cannot
+    also write the expected labels; the two copies of the constants must still agree."""
+    import ast
+    import inspect
+
+    import runner.cases as cases_mod
+    from runner import workflow
+
+    tree = ast.parse(inspect.getsource(cases_mod))
+    imported = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+    assert "runner.workflow" not in imported
+    assert set(workflow.THIN_BADGES) == set(THIN_BADGES)
+    assert workflow.THIN_COVERAGE_BELOW == THIN_COVERAGE_BELOW
+    for cov in (
+        None,
+        {"resolved_id": None},
+        {"resolved_id": "x", "badge": "Verify before quoting", "coverage": 0.9},
+        {"resolved_id": "x", "coverage": 0.5},
+        {"resolved_id": "x", "coverage": 0.6},
+    ):
+        assert _is_thin(cov) == workflow.coverage_is_thin(cov), cov
 
 
 def test_every_case_is_well_formed(fx: Fixture) -> None:
@@ -71,6 +108,25 @@ def test_regressions_come_from_the_synthetic_loop() -> None:
         assert r["evidence_snapshot"]["findings"]
 
 
+def test_regression_queue_holds_distinct_errors() -> None:
+    """A repeated dismissal of the same error is linked to the first export, not re-exported."""
+    keys = []
+    for r in load_regressions():
+        facts = sorted(
+            {f["fact_id"] for f in r["evidence_snapshot"]["findings"] if f.get("fact_id")}
+        )
+        keys.append(
+            (
+                r["input"]["entity_id"],
+                r["input"]["meeting_role"],
+                tuple(r["origin"]["error_classes"]),
+                tuple(facts),
+            )
+        )
+        assert r["origin"]["duplicate_dismissals"] >= 0
+    assert len(keys) == len(set(keys))
+
+
 def test_human_review_template_is_empty() -> None:
     from runner.paths import REPO
 
@@ -78,5 +134,11 @@ def test_human_review_template_is_empty() -> None:
     reviewer_cols = [c for c in df.columns if c.startswith("reviewer_")]
     assert reviewer_cols
     assert df[reviewer_cols].isna().all().all(), "human labels must stay empty until collected"
+    # The five briefs are the first case of each named trap, and every id still exists.
+    by_trap: dict[str, str] = {}
+    for c in sorted(load_cases(), key=lambda c: c["case_id"]):
+        by_trap.setdefault(c["trap"], c["case_id"])
+    traps = ("control", "departed_executive", "thin_coverage", "conflicting_figures", "deal_risk")
+    assert list(df["case_id"]) == [by_trap[t] for t in traps]
     readme = (REPO / "evals" / "human_review" / "README.md").read_text()
     assert "PENDING HUMAN LABELS" in readme

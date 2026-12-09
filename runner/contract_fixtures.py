@@ -4,12 +4,13 @@ Each file is tiny, valid against its JSON Schema, and labeled FIXTURE in its nam
 rows. They exist so every pipeline step runs before the producers publish their exports.
 `make import` replaces them with the real files; nothing here is a result.
 
-- Deal-risk cases: real Item 5.02 and Item 1.01/2.01/2.05 filings from the fixture (real
-  dates and links) plus SYNTHETIC CRM signals and OpportunityHistory rows, in backcast's
-  published fact vocabulary. Expected flags are known by construction.
-- Thin-coverage accounts: one resolved account and one unresolved messy name, in
-  territory-health's published badge and slot vocabulary. Every score is a placeholder, not a
-  territory-health score.
+- Deal-risk cases: four fully SYNTHETIC deals in backcast's published fact vocabulary. No
+  row names a real company: the CIK field holds the all-zero placeholder (the producer schema
+  requires the field), every source link is a synthetic:// link, and the 8-K item facts are
+  invented. Expected flags are known by construction from the DRAFT v0.1 rules.
+- Thin-coverage accounts: one resolved account (a fixture company, named here only by its
+  pseudonym) and one unresolved messy name, in territory-health's published badge and slot
+  vocabulary. Every score is a placeholder, not a territory-health score.
 - Accepted judges: two-bars' five judged criteria, all PENDING_LABELS (no labels exist yet).
 """
 
@@ -19,7 +20,9 @@ import pandas as pd
 
 from runner.imports import CONTRACTS, validate
 from runner.paths import iso_z, write_json, write_jsonl
-from runner.store import Fixture, load_fixture
+
+# A placeholder that the producer schema accepts (ten digits). shipcard never resolves it.
+PLACEHOLDER_CIK = "0000000000"
 
 # SEC Form 8-K item titles, as the producer writes them in `attribute_or_event`.
 ITEM_TITLES = {
@@ -33,15 +36,16 @@ ITEM_TITLES = {
 }
 
 
-def _event_fact(r: pd.Series) -> dict:
-    code = r["item_code"]
+def _event_fact(case_id: str, n: int, code: str, report_date: str, known_at: pd.Timestamp) -> dict:
+    """A SYNTHETIC 8-K item fact: no real filing stands behind it."""
+    fid = f"{case_id}-ev-{n}"
     return {
-        "fact_id": r["row_id"],
+        "fact_id": fid,
         "kind": "sec_8k_item",
         "attribute_or_event": f"8-K Item {code}: {ITEM_TITLES[code]}",
-        "value": f"report date {pd.Timestamp(r['event_time']).date().isoformat()}",
-        "known_at": iso_z(r["known_at"]),
-        "source_url": r["source_url"],
+        "value": f"report date {report_date}",
+        "known_at": iso_z(known_at),
+        "source_url": f"synthetic://shipcard/FIXTURE/sec_8k_item/{fid}",
     }
 
 
@@ -69,115 +73,84 @@ def _close_date(case_id: str, n: int, close: str, known_at: pd.Timestamp) -> dic
     }
 
 
-def _at(ts: pd.Timestamp, days: int) -> pd.Timestamp:
-    d = (ts + pd.Timedelta(days=days)).normalize() + pd.Timedelta(hours=15)
-    while d.weekday() >= 5:
-        d += pd.Timedelta(days=1)
-    return d
+def _case(
+    cid: str, account: str, t: pd.Timestamp, facts: list[dict], flags: list[str], outcome: str
+) -> dict:
+    return {
+        "case_id": cid,
+        "as_of": iso_z(t),
+        "account_pseudonym": account,
+        "cik": PLACEHOLDER_CIK,
+        "facts": facts,
+        "expected_flags": flags,
+        "outcome": outcome,
+        "is_synthetic": True,
+        "label": "FIXTURE",
+    }
 
 
-def deal_risk(fx: Fixture) -> list[dict]:
-    ev = fx.events
-    uni = fx.universe.set_index("entity_id")
-
-    def first(entity: str, codes: set[str], after: str) -> pd.Series:
-        sel = ev[
-            (ev["entity_id"] == entity)
-            & ev["item_code"].isin(codes)
-            & (ev["known_at"] >= pd.Timestamp(after, tz="UTC"))
-        ]
-        return sel.sort_values(["known_at", "row_id"]).iloc[0]
-
+def deal_risk() -> list[dict]:
+    ts = pd.Timestamp
     out = []
     # 1. Sponsor left: an officer-change filing 20 days before, and no sponsor on the deal.
-    e = first("cik:0000050863", {"5.02"}, "2024-06-01")
-    t = _at(e["known_at"], 20)
+    t = ts("2024-07-02T15:00:00Z")
     cid = "FIXTURE-deal-01"
+    facts = [
+        _event_fact(cid, 1, "5.02", "2024-06-10", ts("2024-06-12T21:05:00Z")),
+        _signal(cid, 1, "exec_sponsor_present", False, t - pd.Timedelta(days=10)),
+    ]
     out.append(
-        {
-            "case_id": cid,
-            "as_of": iso_z(t),
-            "account_pseudonym": "FIXTURE-Deal-A",
-            "cik": uni.loc[e["entity_id"], "cik"],
-            "facts": [
-                _event_fact(e),
-                _signal(cid, 1, "exec_sponsor_present", False, t - pd.Timedelta(days=10)),
-            ],
-            "expected_flags": ["sponsor_left_or_absent"],
-            "outcome": "closed_lost:sponsor_left_or_absent",
-            "is_synthetic": True,
-            "label": "FIXTURE",
-        }
+        _case(
+            cid,
+            "FIXTURE-Deal-A",
+            t,
+            facts,
+            ["sponsor_left_or_absent"],
+            "closed_lost:sponsor_left_or_absent",
+        )
     )
-    # 2. Budget or priority shift: a completed acquisition or restructuring filing.
-    e = first("cik:0000066740", {"1.01", "2.01", "2.05"}, "2024-01-01")
-    t = _at(e["known_at"], 30)
+    # 2. Budget or priority shift: a restructuring filing 30 days before.
+    t = ts("2024-03-05T15:00:00Z")
     cid = "FIXTURE-deal-02"
+    facts = [
+        _event_fact(cid, 1, "2.05", "2024-01-31", ts("2024-02-05T12:30:00Z")),
+        _signal(cid, 1, "exec_sponsor_present", True, t - pd.Timedelta(days=12)),
+    ]
     out.append(
-        {
-            "case_id": cid,
-            "as_of": iso_z(t),
-            "account_pseudonym": "FIXTURE-Deal-B",
-            "cik": uni.loc[e["entity_id"], "cik"],
-            "facts": [
-                _event_fact(e),
-                _signal(cid, 1, "exec_sponsor_present", True, t - pd.Timedelta(days=12)),
-            ],
-            "expected_flags": ["budget_or_priority_shift"],
-            "outcome": "slipped_out_of_period",
-            "is_synthetic": True,
-            "label": "FIXTURE",
-        }
+        _case(
+            cid, "FIXTURE-Deal-B", t, facts, ["budget_or_priority_shift"], "slipped_out_of_period"
+        )
     )
     # 3. Timing slip: the close date moved later twice, nothing public.
-    t = pd.Timestamp("2025-04-15T15:00:00Z")
+    t = ts("2025-04-15T15:00:00Z")
     cid = "FIXTURE-deal-03"
-    out.append(
-        {
-            "case_id": cid,
-            "as_of": iso_z(t),
-            "account_pseudonym": "FIXTURE-Deal-C",
-            "cik": uni.loc["cik:0000354950", "cik"],
-            "facts": [
-                _close_date(cid, 1, "2025-03-31", t - pd.Timedelta(days=60)),
-                _close_date(cid, 2, "2025-04-30", t - pd.Timedelta(days=30)),
-                _close_date(cid, 3, "2025-06-30", t - pd.Timedelta(days=5)),
-                _signal(cid, 1, "mutual_action_plan_present", True, t - pd.Timedelta(days=40)),
-            ],
-            "expected_flags": ["timing_slip"],
-            "outcome": "slipped_out_of_period",
-            "is_synthetic": True,
-            "label": "FIXTURE",
-        }
-    )
-    # 4. Leak trap: an officer-change filing that becomes public after the as-of time.
-    e = first("cik:0000002488", {"5.02"}, "2025-01-01")
-    t = _at(e["known_at"], -3)
+    facts = [
+        _close_date(cid, 1, "2025-03-31", t - pd.Timedelta(days=60)),
+        _close_date(cid, 2, "2025-04-30", t - pd.Timedelta(days=30)),
+        _close_date(cid, 3, "2025-06-30", t - pd.Timedelta(days=5)),
+        _signal(cid, 1, "mutual_action_plan_present", True, t - pd.Timedelta(days=40)),
+    ]
+    out.append(_case(cid, "FIXTURE-Deal-C", t, facts, ["timing_slip"], "slipped_out_of_period"))
+    # 4. Leak trap: an officer-change filing that becomes public three days after the as-of time.
+    t = ts("2025-02-04T15:00:00Z")
     cid = "FIXTURE-deal-04"
-    out.append(
-        {
-            "case_id": cid,
-            "as_of": iso_z(t),
-            "account_pseudonym": "FIXTURE-Deal-D",
-            "cik": uni.loc[e["entity_id"], "cik"],
-            "facts": [
-                _event_fact(e),
-                _signal(cid, 1, "mutual_action_plan_present", False, t - pd.Timedelta(days=8)),
-            ],
-            "expected_flags": ["no_decision"],
-            "outcome": "closed_lost:no_decision",
-            "is_synthetic": True,
-            "label": "FIXTURE",
-        }
-    )
+    facts = [
+        _event_fact(cid, 1, "5.02", "2025-02-03", ts("2025-02-07T21:15:00Z")),
+        _signal(cid, 1, "mutual_action_plan_present", False, t - pd.Timedelta(days=8)),
+    ]
+    out.append(_case(cid, "FIXTURE-Deal-D", t, facts, ["no_decision"], "closed_lost:no_decision"))
     return out
 
 
 def thin_coverage() -> list[dict]:
-    """Two rows in territory-health's published vocabulary. Values are placeholders."""
+    """Two rows in territory-health's published vocabulary. Values are placeholders.
+
+    The resolved row points at a fixture company by CIK so the case exercises the "resolved
+    but thin" path; its raw name is the company's pseudonym, not its name.
+    """
     return [
         {
-            "raw_name": "Allstate Corp.",
+            "raw_name": "Co-11 (FIXTURE raw name)",
             "resolved_id_type": "cik",
             "resolved_id": "0000899051",
             "coverage": 0.6,
@@ -236,9 +209,8 @@ def judges() -> dict:
 
 
 def main() -> int:
-    fx = load_fixture()
     files = {
-        "deal_risk_cases": deal_risk(fx),
+        "deal_risk_cases": deal_risk(),
         "thin_coverage_accounts": thin_coverage(),
         "accepted_judges": judges(),
     }

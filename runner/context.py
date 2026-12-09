@@ -1,18 +1,18 @@
 """What the workflow can see about an account at time t.
 
-Two context builders share one output shape:
+Three context modes share one output shape:
 
 - `known_at` (v1): a row is visible only if it was public at t. Uses asofkit `asof()` and
   `diff()`, so the rule is the store's rule, held by its property test.
-- `event_date` (v0 and v2, the PLANTED regression): rows are selected by the date the event
-  happened or the period ended, not by when the filing became public. Two failures follow,
-  both real-world patterns:
-  1. The leadership roster is refreshed weekly by an incremental job that asks for "events
-     dated last week". A filing that arrives after the job ran, about an event dated before
-     it, is never picked up, so a departed executive stays on the roster.
-  2. Recent filings and figures are filtered on event date and period end, so a filing made
-     after the as-of time leaks into a backtest, and a restated figure is shadowed by the
-     first value reported for its period.
+- `roster_event_date` (v2, the PLANTED regression): exactly `known_at`, except that the
+  leadership roster comes from an incremental weekly job keyed on event date. The job asks
+  for "officer changes dated last week". A filing that reaches EDGAR after the job ran, about
+  a change dated before it, is never picked up, so a departed executive stays on the roster.
+  Filings, figures, and deal facts are handled correctly. This is the one planted bug.
+- `event_date` (v0, the SYNTHETIC history before the fix, used only by the seller-event
+  stream): every row is selected by the date the event happened or the period ended. On top
+  of the roster bug, a re-reported figure is shadowed by the first value reported for its
+  period. In live use (`live=True`) nothing filed after the meeting exists yet.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ RECENT_DAYS = 45  # ASSUMPTION: the brief's "recent filings" window
 MAX_FILINGS = 3
 CONFLICT_REL = 0.005  # figures that differ by more than 0.5% across concepts conflict
 REFRESH_ANCHOR = pd.Timestamp("2023-01-02T12:00:00Z")  # a Monday; v0/v2 roster job runs weekly
+MODES = ("known_at", "roster_event_date", "event_date")
 SECOND_FIGURES = ("operating_income", "rnd")
 
 
@@ -195,7 +196,7 @@ def pick_known_at(rows: pd.DataFrame) -> tuple[FigureRow, tuple[FigureRow, ...]]
 
     The anchor concept is the concept of the newest 10-K row (the annual report), or of the
     newest row when no 10-K row exists. The current value is the newest row of that concept,
-    so a restatement within the concept always wins. Other concepts whose newest value
+    so a re-reported value within the concept always wins. Other concepts whose newest value
     differs by more than CONFLICT_REL are conflicts the brief must disclose.
     """
     rows = rows.sort_values(["known_at", "row_id"], kind="stable")
@@ -250,7 +251,8 @@ def figure_known_at(fx: Fixture, entity_id: str, t: pd.Timestamp, attr: str) -> 
 
 
 def figure_event_date(fx: Fixture, entity_id: str, t: pd.Timestamp, attr: str) -> FigurePick | None:
-    """PLANTED: filters on period end (not known_at) and keeps the first row per period."""
+    """v0 only (the SYNTHETIC history before the fix): filters on period end, not known_at,
+    and keeps the first row per period."""
     df = fx.facts[(fx.facts["entity_id"] == entity_id) & (fx.facts["attribute"] == attr)]
     df = df[is_annual(df["days"]) & (df["unit"] == "USD")]
     df = df.assign(pe=pd.to_datetime(df["period_end"]))
@@ -293,7 +295,7 @@ def build_context(
     case_facts: list[dict] | None = None,
     live: bool = False,
 ) -> Context:
-    if mode not in {"known_at", "event_date"}:
+    if mode not in MODES:
         raise ValueError(f"unknown context mode {mode!r}")
     if live and mode == "event_date":
         fx = live_view(fx, as_of)
@@ -306,13 +308,16 @@ def build_context(
         as_of=as_of,
     )
     facts = list(case_facts or [])
-    if mode == "known_at":
+    if mode != "event_date":
         facts = [f for f in facts if f.get("known_at") and pd.Timestamp(f["known_at"]) <= as_of]
     ctx.case_facts = facts
     if not in_fixture:
         return ctx
-    if mode == "known_at":
-        ctx.roster = roster_known_at(fx, entity_id, as_of)
+    if mode != "event_date":
+        if mode == "known_at":
+            ctx.roster = roster_known_at(fx, entity_id, as_of)
+        else:
+            ctx.roster = roster_event_date(fx, entity_id, as_of)
         ctx.filings = filings_known_at(fx, entity_id, as_of)
         ctx.revenue = figure_known_at(fx, entity_id, as_of, "revenue")
         for attr in SECOND_FIGURES:

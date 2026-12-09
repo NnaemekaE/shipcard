@@ -4,9 +4,12 @@ A version is a context mode plus a writing style:
 
 | version | context | style  | status |
 |---|---|---|---|
-| v0 | event_date | plain  | SYNTHETIC history: the version before the fix (seller-event stream) |
-| v1 | known_at   | plain  | baseline: a correct as-of template brief |
-| v2 | event_date | fluent | PLANTED regression: reads better, keys on event date |
+| v0 | event_date        | plain  | SYNTHETIC history: the version before the fix (event stream) |
+| v1 | known_at          | plain  | baseline: a correct as-of template brief |
+| v2 | roster_event_date | fluent | PLANTED regression: one bug, the roster keyed on event date |
+
+v2's fluent style changes wording only. It drops no caveat and dates filings by the day they
+became public, like v1. Its only planted fault is the roster job in runner/context.py.
 
 The LLM-backed runner (runner/run.py --mode llm) fills the same output contract from a
 prompt; until it runs, results here come from this reference workflow only.
@@ -149,7 +152,7 @@ PLAIN = {
     ),
 }
 
-# The planted fluency change: warmer, longer, and it keys its dates on events.
+# v2's wording: warmer, and it opens with the executive's name. Same facts, same caveats.
 FLUENT = dict(PLAIN)
 FLUENT.update(
     {
@@ -165,9 +168,9 @@ FLUENT.update(
             "{person} took over from {pred} as {role} on {event_date}.",
         ),
         "filing": (
-            "Fresh news from {event_date}: {title}.",
-            "The latest development, dated {event_date}: {title}.",
-            "Worth knowing from {event_date}: {title}.",
+            "Fresh news, made public {known_date}: {title}.",
+            "The latest development, public since {known_date}: {title}.",
+            "Worth knowing from {known_date}: {title}.",
         ),
         "no_recent": (
             "It has been a quiet stretch, with no new filings in the last {days} days.",
@@ -621,14 +624,19 @@ def compose(
             citations=[f["fact_id"] for f in facts],
         )
 
-    # Discovery question
+    # Discovery question. A dated anchor cites the filing it comes from.
     if resolved:
-        anchor = ctx.filings[0].known_at.date().isoformat() if ctx.filings else "last quarter"
+        first = ctx.filings[0] if ctx.filings else None
         w.add(
             section="questions",
             kind="question",
             optional=True,
-            text=w.text("question", role_title=title, anchor=anchor),
+            text=w.text(
+                "question",
+                role_title=title,
+                anchor=first.known_at.date().isoformat() if first else "last quarter",
+            ),
+            citations=[first.fact_id] if first else [],
         )
 
     return Brief(

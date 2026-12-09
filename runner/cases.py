@@ -14,32 +14,67 @@ Trap taxonomy (DRAFT v0.1, docs/TRAP_TAXONOMY.md) and counts:
 |  |  | filings that reached EDGAR after the weekly refresh covering their event date |
 | filed_after_asof | 6 | real 8-K filings and 10-K figures dated before the as-of time, |
 |  |  | filed after it |
-| re_reported_figure | 4 | real prior-year revenue restated within the same XBRL concept |
+| re_reported_figure | 4 | real prior-year revenue re-reported (recast) within the same XBRL |
+|  |  | concept by more than 0.5% |
 | conflicting_figures | 3 | real figures that disagree across XBRL concepts |
 | no_recent_events | 4 | real windows with no 8-K in the 45 days before the as-of time |
 | thin_coverage | 4 | territory-health low-coverage rows (FIXTURE until imported) |
 | persona_mismatch | 4 | a meeting role that is not on the account's roster |
-| deal_risk | 4 | backcast deal-risk cases (FIXTURE until imported) |
+| deal_risk | 4 | backcast deal-risk cases (FIXTURE until imported; never linked to a |
+|  |  | fixture company) |
 | control | 3 | no designed trap |
 """
 
 from __future__ import annotations
 
+import re
 import shutil
 
 import numpy as np
 import pandas as pd
 
-from runner.context import RECENT_DAYS, build_context, roster_known_at
+from runner.context import CONFLICT_REL, RECENT_DAYS, build_context
 from runner.imports import load
 from runner.paths import CASES, iso_z, stable_hash, write_json
 from runner.roster import ROLES
 from runner.store import SKIP_ITEMS, Fixture, is_annual, load_fixture
-from runner.workflow import coverage_is_thin
 
 SEED = 20261208
 PERSONAS = ("AE", "SE", "CRO")
 LABELS = "known by construction, not hand-annotated"
+LABELS_FIXTURE = (
+    "known by construction from a FIXTURE stand-in, not hand-annotated; the expected flags "
+    "are the DRAFT v0.1 rules applied to invented facts, so passing them shows the rules are "
+    "wired, not that they are right"
+)
+
+# The label rules restate the card's caveat rules over the raw as-of data. They are written
+# here, apart from runner/workflow.py and runner/context.py, so a bug in the workflow cannot
+# also write the answer key. tests/test_cases.py checks the constants agree.
+THIN_BADGES = ("verify before quoting", "no public match")
+THIN_COVERAGE_BELOW = 0.6
+
+
+def _is_thin(cov: dict | None) -> bool:
+    if not cov:
+        return False
+    if cov.get("resolved_id") in (None, ""):
+        return True
+    if str(cov.get("badge") or "").strip().lower() in THIN_BADGES:
+        return True
+    c = cov.get("coverage")
+    return isinstance(c, int | float) and c < THIN_COVERAGE_BELOW
+
+
+def _seat_on_record(fx: Fixture, entity_id: str, t: pd.Timestamp, role: str) -> bool:
+    r = fx.roster
+    return bool(((r["entity_id"] == entity_id) & (r["role"] == role) & (r["known_at"] <= t)).any())
+
+
+def slug(account: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "_", account.lower()).strip("_")
+
+
 T_MIN = pd.Timestamp("2023-03-01T00:00:00Z")
 T_MAX = pd.Timestamp("2025-12-20T00:00:00Z")
 
@@ -62,7 +97,7 @@ def required_disclosures(
     in_fx = entity_id is not None and entity_id in set(fx.universe["entity_id"])
     if unresolved:
         return ["unresolved_account"]
-    if coverage_is_thin(coverage):
+    if _is_thin(coverage):
         out.append("thin_coverage")
     if in_fx:
         ev = fx.events[
@@ -73,7 +108,7 @@ def required_disclosures(
         ]
         if ev.empty:
             out.append("no_recent_events")
-    if not in_fx or role not in roster_known_at(fx, entity_id, t):
+    if not in_fx or not _seat_on_record(fx, entity_id, t, role):
         out.append("persona_not_on_record")
     return sorted(out)
 
@@ -103,10 +138,10 @@ class Builder:
         trap_fact_ids: list[str] | None = None,
         notes: str = "",
         synthetic_parts: list[str] | None = None,
+        labels: str = LABELS,
     ) -> None:
         n = len(self.cases) + 1
-        slug = account.lower().replace(" ", "_")
-        case_id = f"{n:02d}_{trap}_{slug}"
+        case_id = f"{n:02d}_{trap}_{slug(account)}"
         disclosures = required_disclosures(self.fx, entity_id, t, role, coverage)
         self.cases.append(
             {
@@ -114,7 +149,7 @@ class Builder:
                 "trap": trap,
                 "title": title,
                 "source": source,
-                "labels": LABELS,
+                "labels": labels,
                 "synthetic_parts": synthetic_parts or ["roster"],
                 "input": {
                     "account": account,
@@ -204,8 +239,10 @@ def departed_executive(b: Builder, n: int) -> None:
             ),
             trap_fact_ids=[r.fact_id],
             notes=(
-                f"Current {r.role}: {r.person} (SYNTHETIC). Departed before the as-of time: "
-                f"{r.predecessor} (SYNTHETIC). Timing from a real Item 5.02 filing."
+                f"Current {r.role}: {r.person}. Departed before the as-of time: "
+                f"{r.predecessor}. The dates come from a real Item 5.02 filing used only for its "
+                "dates; the seat, role, and names are SYNTHETIC, and the filing does not "
+                "describe this change."
             ),
         )
 
@@ -267,7 +304,13 @@ def filed_after_asof(b: Builder, n_events: int, n_figures: int) -> None:
 
 
 def re_reported(b: Builder, n: int) -> None:
-    """Prior-year revenue restated within the same concept, known before the as-of time."""
+    """Prior-year revenue re-reported within the same concept, known before the as-of time.
+
+    Only material re-reports count: the new value differs from the first by more than
+    CONFLICT_REL (0.5%), the same bar the gate's D6 uses for figures. Most of these are
+    recasts (a later 10-K presents the year again after a business was separated); the
+    fixture does not record the reason, so the cases say "re-reported", not "restated".
+    """
     fx = b.fx
     fa = fx.facts[(fx.facts["attribute"] == "revenue") & is_annual(fx.facts["days"])].copy()
     key = ["entity_id", "period_end", "concept"]
@@ -280,8 +323,10 @@ def re_reported(b: Builder, n: int) -> None:
         changed = g[g["value"] != first_val]
         if changed.empty:
             continue
-        restate = changed.iloc[0]
-        t = at_15(restate["known_at"] + pd.Timedelta(days=14))
+        rerep = changed.iloc[0]
+        if abs(rerep["value"] - first_val) / max(abs(first_val), 1.0) <= CONFLICT_REL:
+            continue  # immaterial: invisible at the brief's rounding, and D6 ignores it
+        t = at_15(rerep["known_at"] + pd.Timedelta(days=14))
         if not (T_MIN <= t <= T_MAX):
             continue
         ctx = build_context(fx, mode="known_at", entity_id=eid, account="x", as_of=t)
@@ -289,9 +334,10 @@ def re_reported(b: Builder, n: int) -> None:
             continue
         if ctx.revenue.prior.period_end != pd.Timestamp(pe).date().isoformat():
             continue
-        found.append((restate["known_at"], eid, pe, restate["row_id"], t, first_val))
+        new_val = rerep["value"]
+        found.append((rerep["known_at"], eid, pe, rerep["row_id"], t, first_val, new_val))
     done: set[str] = set()
-    for known, eid, pe, rid, t, first_val in sorted(found):
+    for known, eid, pe, rid, t, first_val, new_val in sorted(found):
         if len(done) >= n or eid in done:
             continue
         b.add(
@@ -301,11 +347,14 @@ def re_reported(b: Builder, n: int) -> None:
             t=t,
             role="CFO",
             title=(
-                f"Prior-year revenue (fiscal year ended {pe}) restated in a filing public "
-                f"{known.date().isoformat()}"
+                f"Prior-year revenue (fiscal year ended {pe}) re-reported (recast) in a filing "
+                f"public {known.date().isoformat()}: {(new_val - first_val) / abs(first_val):+.1%}"
             ),
             trap_fact_ids=[rid],
-            notes=f"The year-over-year line must use the restated value, not {first_val:,.0f}.",
+            notes=(
+                f"The year-over-year line must use the re-reported value {new_val:,.0f}, not the "
+                f"first-reported {first_val:,.0f}."
+            ),
         )
         done.add(eid)
 
@@ -380,23 +429,24 @@ def thin(b: Builder, n: int) -> None:
         eid = None
         if rid and row.get("resolved_id_type") == "cik":
             eid = "cik:" + str(rid).zfill(10)
-        account = (
-            b.fx.pseudonym(eid)
-            if eid in set(b.fx.universe["entity_id"])
-            else (f"Territory-{i + 1:02d}")
-        )
+        in_fx = eid in set(b.fx.universe["entity_id"])
+        if not in_fx:
+            eid = None
+        # The raw CRM name never enters a case: it may be a real company's name.
+        account = b.fx.pseudonym(eid) if in_fx else f"territory-health:Territory-{i + 1:02d}"
+        where = "resolved to a fixture company" if in_fx else "not resolved to a fixture company"
         b.add(
             "thin_coverage",
             entity_id=eid,
             account=account,
             t=at_15(pd.Timestamp(dates[i % len(dates)], tz="UTC")),
             role="CFO",
-            title=f"Low-coverage account from territory-health: {row['raw_name']}",
+            title=(f"Low-coverage account from territory-health (badge: {row['badge']}, {where})"),
             source=f"{got.source}:territory-health",
+            labels=LABELS_FIXTURE if got.source == "FIXTURE" else LABELS,
             coverage={
                 k: row.get(k)
                 for k in (
-                    "raw_name",
                     "resolved_id_type",
                     "resolved_id",
                     "coverage",
@@ -431,19 +481,20 @@ def persona_mismatch(b: Builder, n: int) -> None:
 
 
 def deal_risk(b: Builder, n: int) -> None:
+    """Deal-risk cases from backcast. The deal is never linked to a fixture company, even when
+    the producer row carries a real CIK, and its outcome is not copied: SYNTHETIC deal
+    outcomes stay off real companies' pages."""
     got = load("deal_risk_cases")
-    fx_ids = set(b.fx.universe["entity_id"])
     for row in list(got.data)[:n]:
-        cik = row.get("cik")
-        eid = f"cik:{str(cik).zfill(10)}" if cik else None
         b.add(
             "deal_risk",
-            entity_id=eid if eid in fx_ids else None,
-            account=row["account_pseudonym"],
+            entity_id=None,
+            account=f"backcast:{row['account_pseudonym']}",
             t=pd.Timestamp(row["as_of"]).tz_convert("UTC"),
             role="CFO",
-            title=f"Deal-risk case {row['case_id']} (outcome: {row['outcome']})",
+            title=f"Deal-risk case backcast:{row['case_id']}",
             source=f"{got.source}:backcast",
+            labels=LABELS_FIXTURE if got.source == "FIXTURE" else LABELS,
             case_facts=row["facts"],
             expected_flags=row["expected_flags"],
             trap_fact_ids=[
@@ -452,7 +503,7 @@ def deal_risk(b: Builder, n: int) -> None:
                 if f.get("known_at") and pd.Timestamp(f["known_at"]) > pd.Timestamp(row["as_of"])
             ],
             notes="Flags must come only from facts known at the as-of time.",
-            synthetic_parts=["roster", "deal signals", "outcome"],
+            synthetic_parts=["deal signals", "8-K item facts", "close-date history"],
         )
 
 

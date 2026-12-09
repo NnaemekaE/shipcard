@@ -34,8 +34,9 @@ def _people(brief) -> list[tuple[str, str]]:
 def test_versions_are_labeled() -> None:
     v = load_versions()
     assert v["v1"].context_mode == "known_at"
-    assert v["v2"].context_mode == "event_date"
+    assert v["v2"].context_mode == "roster_event_date"
     assert "planted regression" in v["v2"].label.lower()
+    assert "roster" in v["v2"].label.lower()
 
 
 def test_v1_names_the_sitting_executive_and_v2_the_departed_one(fx: Fixture) -> None:
@@ -70,18 +71,28 @@ def test_v1_cites_nothing_public_after_the_as_of_time(fx: Fixture) -> None:
                 assert k <= t, f"{case['case_id']}: {fid} public {k}, after {t}"
 
 
-def test_v2_leaks_the_post_as_of_deal_filing(fx: Fixture) -> None:
-    versions, cfg = load_versions(), load_sampler_config()
-    leaks = 0
-    for case in _cases("deal_risk"):
-        late = set(case["expected"]["trap_fact_ids"])
-        if not late:
-            continue
-        v1 = run_case(fx, case, versions["v1"], 0, cfg)
-        v2 = run_case(fx, case, versions["v2"], 0, cfg)
-        assert not late & {c for s in v1.sentences for c in s.citations}
-        leaks += bool(late & {c for s in v2.sentences for c in s.citations})
-    assert leaks >= 1
+def test_the_planted_bug_touches_only_the_roster(fx: Fixture) -> None:
+    """v2's context equals v1's in every field but the roster: filings, figures, and deal
+    facts are all read as of the known time. So every case v2 newly fails is a roster case."""
+    differs = 0
+    for case in load_cases():
+        inp = case["input"]
+        kw = {
+            "entity_id": inp["entity_id"],
+            "account": inp["account"],
+            "as_of": pd.Timestamp(inp["as_of"]),
+            "case_facts": inp["case_facts"],
+        }
+        a = build_context(fx, mode="known_at", **kw)
+        b = build_context(fx, mode="roster_event_date", **kw)
+        assert (a.filings, a.revenue, a.second, a.case_facts) == (
+            b.filings,
+            b.revenue,
+            b.second,
+            b.case_facts,
+        ), case["case_id"]
+        differs += a.roster != b.roster
+    assert differs >= len(_cases("departed_executive"))
 
 
 def test_runs_are_deterministic(fx: Fixture) -> None:

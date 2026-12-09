@@ -1,9 +1,9 @@
 """SYNTHETIC nondeterminism for the reference workflow.
 
 Until an LLM run exists, reruns of the same case differ only through this seeded sampler:
-it picks a phrasing variant for each sentence, may omit optional sentences, and, for the
-`fluent` style only, may drop a required caveat (the planted fluency change smooths caveats
-away). Rates are ASSUMPTION parameters in workflows/exec_prep/sampler.yaml. Results computed
+it picks a phrasing variant for each sentence, may omit optional sentences, and may drop a
+required caveat at a per-style rate (0 for both styles: v2's only planted fault is its
+roster job). Rates are ASSUMPTION parameters in workflows/exec_prep/sampler.yaml. Results computed
 on these reruns are SYNTHETIC and say nothing about how a real model varies.
 """
 

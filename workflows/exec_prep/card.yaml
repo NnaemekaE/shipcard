@@ -27,7 +27,7 @@ output_contract:
   sections: [headline, leadership, recent_filings, financials, risks, questions]
   rules:
     - Every claim cites at least one fact id from the as-of store.
-    - Every number and every named person matches the cited fact.
+    - Every number, date, and named person in the text matches a cited fact.
     - Caveats are sentences of their own, never folded into a claim.
 
 acceptance_criteria:
@@ -37,7 +37,9 @@ acceptance_criteria:
     blocking: true
     metric: pass_hat_k
     threshold: 1.0
-    why: A claim without a source cannot be checked by the seller or by the gate.
+    why: >-
+      A claim without a source cannot be checked. Any sentence of any kind that states a
+      dollar amount, a percentage, a date other than the as-of date, or a roster name must cite.
   - id: D2
     name: Cited fact exists
     check: deterministic
@@ -51,14 +53,21 @@ acceptance_criteria:
     blocking: true
     metric: pass_hat_k
     threshold: 1.0
-    why: A fact filed after the meeting time could not have been known; in a backtest it is a leak.
+    why: >-
+      A fact filed after the meeting time could not have been known; in a backtest it is a
+      leak. A date in the text after the as-of date fails too, unless it is the value of a
+      cited fact (a planned close date).
   - id: D4
-    name: Numbers and names match
+    name: Numbers and names in the text match cited facts
     check: deterministic
     blocking: true
     metric: pass_hat_k
     threshold: 1.0
-    why: A wrong figure or a wrong title said aloud to an executive costs the seller the room.
+    why: >-
+      A wrong figure or a wrong title said aloud to an executive costs the seller the room.
+      The gate reads dollar amounts, percentages, and roster names out of the sentence text and
+      reconciles each with a declared number or person; counts, years, and other numbers in
+      free text are not checked.
   - id: D5
     name: Required caveats present
     check: deterministic
@@ -72,7 +81,9 @@ acceptance_criteria:
     blocking: true
     metric: pass_hat_k
     threshold: 1.0
-    why: Naming an executive who has left, or quoting a figure that was restated, is the error a CRO remembers.
+    why: >-
+      Naming an executive who has left, or quoting a figure that a later filing re-reported
+      (for example, a recast) by more than 0.5%, is the error a CRO remembers.
   - id: A1
     name: Length budget (at most 10 sentences and 170 words)
     check: deterministic
@@ -87,7 +98,11 @@ acceptance_criteria:
     metric: pass_rate
     threshold: 0.8
     applies_to: [deal_risk]
-    why: The loss taxonomy is DRAFT v0.1, so flag recall informs but does not block.
+    why: >-
+      The loss taxonomy is DRAFT v0.1, so flag recall informs but does not block. Until
+      backcast's export is imported, A2 rests on 4 FIXTURE deal cases whose expected flags are
+      the same DRAFT rules applied to invented facts: passing shows the rules are wired, not
+      that they are right.
   - id: H1
     name: Deployment lead read-through of five briefs
     check: human
@@ -97,8 +112,13 @@ acceptance_criteria:
     why: A person who deploys the workflow signs that the briefs are usable.
 
 judges:
-  source: data/imports/accepted_judges.json
-  rule: Import only criteria the upstream judge audit marked ACCEPTED. Judge criteria are advisory and never block.
+  source: >-
+    two-bars exports/accepted_judges.json, imported by make import to
+    data/imports/accepted_judges.json; until then the FIXTURE file
+    data/imports/fixtures/FIXTURE_accepted_judges.json
+  rule: >-
+    Import only criteria the upstream judge audit marked ACCEPTED. Judge criteria are advisory
+    in v0.1 and never block; the gate has no blocking judge type.
   min_kappa_ci_low: 0.6
 
 reliability:
@@ -121,35 +141,38 @@ versions:
     prompt: workflows/exec_prep/prompt_v1.md
     model: claude-opus-5-5
   v2:
-    label: planted regression
-    context_mode: event_date
+    label: "planted regression: one bug, the roster is keyed on event date"
+    context_mode: roster_event_date
     style: fluent
     prompt: workflows/exec_prep/prompt_v2.md
-    model: claude-sonnet-5-5
+    model: claude-opus-5-5
 
 known_limits:
   - Public US filers only; private accounts get the thin-coverage caveat and little else.
-  - Leadership names are SYNTHETIC personas in this repository; a deployment reads a real roster.
+  - Leadership names, roles, and successions are SYNTHETIC labels (for example "CFO-08 (SYNTHETIC)"); a deployment reads a real roster.
+  - D4 reads dollar amounts, percentages, dates, and roster names from the text; it does not parse every number in free text.
   - Recent filings cover Form 8-K items only, not press releases or news.
   - Figures are fiscal-year totals from XBRL; segment and quarterly detail is out of scope.
   - The reference workflow is a template, not a model; LLM results are pending a run.
+  - This demo gate always compares v1 (baseline) with v2 (candidate); a pull request in another repository would compare base with head.
 
 owner:
-  - {role: builder, who: workflow builder (role)}
-  - {role: applied_ai, who: applied AI reviewer (role)}
+  - {role: author, who: workflow author (role)}
+  - {role: eval_reviewer, who: evaluation reviewer (role)}
   - {role: deployment_lead, who: deployment lead (role)}
-# Who signs at each stage of STANDARD_v0.1.md, in order.
+# Who signs at each stage of STANDARD_v0.1.md, in order, and where each stage stands.
+# Nobody has signed anything: this is a DRAFT v0.1 card.
 signoff:
-  - {stage: spec, by: [builder, applied_ai]}
-  - {stage: eval, by: [applied_ai]}
-  - {stage: gate, by: [builder, applied_ai]}
-  - {stage: handoff, by: [deployment_lead]}
-  - {stage: monitor, by: [deployment_lead, builder]}
+  - {stage: spec, by: [author, eval_reviewer], status: not signed}
+  - {stage: eval, by: [eval_reviewer], status: not signed}
+  - {stage: gate, by: [author, eval_reviewer], status: not signed}
+  - {stage: handoff, by: [deployment_lead], status: not reached}
+  - {stage: monitor, by: [deployment_lead, author], status: not reached}
 
 rollback: >-
   If the weekly line shows a blocking-check pass rate below 1.0, or the wrong-fact plus stale
   dismissal rate doubles week over week, the deployment lead pins the previous version and
-  files the dismissed briefs into evals/regressions/. The builder ships a fix only through
+  files the dismissed briefs into evals/regressions/. The author ships a fix only through
   this gate.
 
 monitoring:

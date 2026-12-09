@@ -30,9 +30,9 @@ SOURCE_REPO = "backcast"
 
 # Twelve of backcast's 30 companies. Chosen so the eval set can draw every trap from real
 # filings: officer-change (Item 5.02) filings that reach EDGAR after a weekly refresh
-# boundary, restated prior-period figures, figures that disagree across XBRL concepts, and
-# accounts with few XBRL attributes. Seven sectors. None of the excluded names appear in the
-# upstream universe.
+# boundary, re-reported (recast) prior-period figures, figures that disagree across XBRL
+# concepts, and accounts with few XBRL attributes. Seven sectors. None of the excluded names
+# appear in the upstream universe.
 TICKERS = (
     "AMD",
     "INTC",
@@ -80,8 +80,12 @@ def extract_tag(backcast: Path, tag: str, dest: Path) -> str:
 
 
 def pseudonyms(ciks: list[str]) -> dict[str, str]:
-    """Acct-01 .. Acct-12 in CIK order. Rendered pages show pseudonyms, never names."""
-    return {cik: f"Acct-{i:02d}" for i, cik in enumerate(sorted(ciks), 1)}
+    """Co-01 .. Co-12 in CIK order. Rendered pages show pseudonyms, never names.
+
+    The prefix differs from backcast's "Acct-NN" so the two numbering schemes cannot be
+    confused; imported producer ids are namespaced ("backcast:Acct-14").
+    """
+    return {cik: f"Co-{i:02d}" for i, cik in enumerate(sorted(ciks), 1)}
 
 
 def _write(df: pd.DataFrame, path: Path) -> None:
@@ -152,7 +156,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--backcast", type=Path, default=REPO.parent / "backcast")
     ap.add_argument("--tag", default=TAG)
     args = ap.parse_args(argv)
-    prov = build(args.backcast, args.tag)
+    if not (args.backcast / ".git").exists():
+        raise SystemExit(
+            f"make fixture needs the sibling backcast repository at {args.backcast.name}/ next "
+            "to this one (pass --backcast). The committed fixture in data/fixture is complete; "
+            "most users never rebuild it."
+        )
+    try:
+        prov = build(args.backcast, args.tag)
+    except subprocess.CalledProcessError as e:
+        err = (e.stderr or b"").decode("utf-8", "replace").strip()
+        raise SystemExit(f"could not read tag {args.tag} from backcast: {err}") from None
     write_manifest()
     print(f"fixture built from {SOURCE_REPO}@{prov['tag']} ({prov['commit'][:12]})")
     return 0

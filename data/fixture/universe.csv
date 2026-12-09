@@ -1,13 +1,13 @@
 entity_id,cik,ticker,name,sic,sic_description,sector_bucket,pseudonym
-cik:0000002488,0000002488,AMD,ADVANCED MICRO DEVICES INC,3674,Semiconductors & Related Devices,semiconductors,Acct-01
-cik:0000018230,0000018230,CAT,CATERPILLAR INC,3531,Construction Machinery & Equip,industrial_machinery,Acct-02
-cik:0000032604,0000032604,EMR,EMERSON ELECTRIC CO,3600,Electronic & Other Electrical Equipment (No Computer Equip),industrial_machinery,Acct-03
-cik:0000050863,0000050863,INTC,INTEL CORP,3674,Semiconductors & Related Devices,semiconductors,Acct-04
-cik:0000066740,0000066740,MMM,3M CO,3841,Surgical & Medical Instruments & Apparatus,industrial_machinery,Acct-05
-cik:0000077476,0000077476,PEP,PEPSICO INC,2080,Beverages,consumer_staples,Acct-06
-cik:0000078003,0000078003,PFE,PFIZER INC,2834,Pharmaceutical Preparations,pharma_medtech,Acct-07
-cik:0000200406,0000200406,JNJ,JOHNSON & JOHNSON,2834,Pharmaceutical Preparations,pharma_medtech,Acct-08
-cik:0000354950,0000354950,HD,"HOME DEPOT, INC.",5211,Retail-Lumber & Other Building Materials Dealers,retail,Acct-09
-cik:0000723125,0000723125,MU,MICRON TECHNOLOGY INC,3674,Semiconductors & Related Devices,semiconductors,Acct-10
-cik:0000899051,0000899051,ALL,ALLSTATE CORP,6331,"Fire, Marine & Casualty Insurance",insurance,Acct-11
-cik:0001048911,0001048911,FDX,FEDEX CORP,4513,Air Courier Services,transport_logistics,Acct-12
+cik:0000002488,0000002488,AMD,ADVANCED MICRO DEVICES INC,3674,Semiconductors & Related Devices,semiconductors,Co-01
+cik:0000018230,0000018230,CAT,CATERPILLAR INC,3531,Construction Machinery & Equip,industrial_machinery,Co-02
+cik:0000032604,0000032604,EMR,EMERSON ELECTRIC CO,3600,Electronic & Other Electrical Equipment (No Computer Equip),industrial_machinery,Co-03
+cik:0000050863,0000050863,INTC,INTEL CORP,3674,Semiconductors & Related Devices,semiconductors,Co-04
+cik:0000066740,0000066740,MMM,3M CO,3841,Surgical & Medical Instruments & Apparatus,industrial_machinery,Co-05
+cik:0000077476,0000077476,PEP,PEPSICO INC,2080,Beverages,consumer_staples,Co-06
+cik:0000078003,0000078003,PFE,PFIZER INC,2834,Pharmaceutical Preparations,pharma_medtech,Co-07
+cik:0000200406,0000200406,JNJ,JOHNSON & JOHNSON,2834,Pharmaceutical Preparations,pharma_medtech,Co-08
+cik:0000354950,0000354950,HD,"HOME DEPOT, INC.",5211,Retail-Lumber & Other Building Materials Dealers,retail,Co-09
+cik:0000723125,0000723125,MU,MICRON TECHNOLOGY INC,3674,Semiconductors & Related Devices,semiconductors,Co-10
+cik:0000899051,0000899051,ALL,ALLSTATE CORP,6331,"Fire, Marine & Casualty Insurance",insurance,Co-11
+cik:0001048911,0001048911,FDX,FEDEX CORP,4513,Air Courier Services,transport_logistics,Co-12

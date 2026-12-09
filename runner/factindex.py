@@ -5,10 +5,10 @@ One line per row: the stable fact id the brief cites, the entity, when it became
 
 - `supersede_key`: rows that describe the same thing. A row is stale at time t when another
   row with the same key, a different value, and a later known_at (still at or before t)
-  exists. A restated figure within the same XBRL concept, or a later seat change for the same
+  exists. A re-reported figure within the same XBRL concept, or a later seat change for the same
   role, supersedes the earlier row.
 - `conflict_key`: figures for the same attribute and period across XBRL concepts. Two concepts
-  that disagree are a conflict the brief must disclose, not a restatement.
+  that disagree are a conflict the brief must disclose, not a re-report.
 """
 
 from __future__ import annotations
