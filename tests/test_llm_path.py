@@ -127,7 +127,10 @@ def test_the_runner_sets_case_ids_the_model_never_sees(fx: Fixture, tmp_path) ->
     reply = run_case(fx, case, v1, 0, load_sampler_config()).model_dump(mode="json")
     for f in RUNNER_FIELDS:
         reply.pop(f)
-    client = CachedClient(FakeProvider(lambda req: json.dumps(reply)), cache_dir=tmp_path)
+    # A fake provider, so a cache miss is safe even when CI sets SHIPCARD_LLM_OFFLINE=1.
+    client = CachedClient(
+        FakeProvider(lambda req: json.dumps(reply)), cache_dir=tmp_path, offline=False
+    )
     rows = llm_traces(fx, v1, [case], 2, client)
     assert [r["brief"]["run"] for r in rows] == [0, 1]
     assert all(r["brief"]["case_id"] == case["case_id"] for r in rows)
