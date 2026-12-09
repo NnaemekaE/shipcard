@@ -22,7 +22,10 @@ from importlib.metadata import version as pkg_version
 
 import pandas as pd
 
+from feedback.generator import EVENTS_FILE
+from feedback.weekly import weekly_line
 from runner.cases import load_cases
+from runner.context import CONFLICT_REL
 from runner.imports import status as import_status
 from runner.paths import FIXTURE, REPO, REPORTS
 from runner.run import load_regressions
@@ -33,7 +36,6 @@ START = "<!-- results:start -->"
 END = "<!-- results:end -->"
 COMMAND = "make results"
 CARD_JSON = REPORTS / "card_v1_v2.json"
-WEEKLY_CSV = REPORTS / "weekly_SYNTHETIC.csv"
 REFRESH_HOUR_UTC = 12  # the planted weekly job runs Mondays at 12:00 UTC
 
 
@@ -72,15 +74,23 @@ def late_arrivals(ev: pd.DataFrame) -> dict:
     }
 
 
-def restatements(facts: pd.DataFrame) -> dict:
+def re_reports(facts: pd.DataFrame) -> dict:
+    """Fiscal-year revenue series re-reported later with a different value, and how many of
+    those changed by more than CONFLICT_REL (0.5%)."""
     fa = facts[(facts["attribute"] == "revenue") & is_annual(facts["days"])]
     key = ["entity_id", "period_end", "concept"]
-    n = changed = 0
+    n = changed = material = 0
     for _, g in fa.groupby(key, sort=True):
         g = g.sort_values(["known_at", "row_id"])
         n += 1
-        changed += int((g["value"] != g["value"].iloc[0]).any())
-    return {"series": n, "restated": changed}
+        first = g["value"].iloc[0]
+        diff = g[g["value"] != first]
+        if diff.empty:
+            continue
+        changed += 1
+        rel = abs(diff["value"].iloc[0] - first) / max(abs(first), 1.0)
+        material += int(rel > CONFLICT_REL)
+    return {"series": n, "changed": changed, "material": material}
 
 
 def _metric(m: dict | None) -> str:
@@ -92,30 +102,164 @@ def _metric(m: dict | None) -> str:
     return f"{m['value']:.3f}"
 
 
+def _pass1(c: dict) -> str:
+    m = c.get("candidate")
+    return f"{m['pass_hat_1']:.3f}" if m and c["metric"].startswith("pass^") else "n/a"
+
+
+def contamination() -> str:
+    path = REPO / "runs" / "llm" / "contamination.jsonl"
+    if not path.exists():
+        return "pending run. Command: `make llm` (the probe runs after the traces)."
+    rows = [json.loads(x) for x in path.read_text("utf-8").splitlines() if x.strip()]
+    flagged = sum(r["flagged"] for r in rows)
+    return (
+        f"{flagged} of {len(rows)} cases name the real company; clean subset {len(rows) - flagged} "
+        "(runs/llm/contaminated.txt)."
+    )
+
+
 def build_block() -> str:
     fx = load_fixture()
     prov = json.loads((FIXTURE / "PROVENANCE.json").read_text("utf-8"))
     card = json.loads(CARD_JSON.read_text("utf-8"))
-    weekly = pd.read_csv(WEEKLY_CSV)
+    weekly = weekly_line(pd.read_parquet(EVENTS_FILE), digits=None)
     cases = load_cases()
     regs = load_regressions()
     la = late_arrivals(fx.events)
-    rs = restatements(fx.facts)
+    rr = re_reports(fx.facts)
     cfg = load_sampler_config()
+    v_b, v_c = card["baseline"], card["candidate"]
+    split = {s["name"]: s for s in card["split"]}
+    ev = split.get("eval set", {})
+    rq = split.get("regression queue", {})
     lines: list[str] = [START, ""]
     a = lines.append
+
+    a(f"**Verdict: {card['verdict']}.** {card['summary']}")
+    a("")
+    planted = v_c["label"].split(":", 1)[-1].strip()
     a(
-        "MEASURED by `make results`. Provenance (git SHA, seeds, UTC timestamp, tool versions) "
-        "is in RESULTS.md. Labels: MEASURED (computed here), SYNTHETIC (computed on generated "
-        "data), pending (not run yet)."
+        f"{v_c['name']} is the PLANTED regression ({planted}); {v_b['name']} is the "
+        "baseline. No model ran: every brief is template output from the deterministic "
+        "reference workflow, so every gate number below is SYNTHETIC. The model run is pending "
+        "(`make llm`). Provenance (git SHA, seeds, UTC timestamp, tool versions, model ids) is "
+        "in RESULTS.md."
     )
     a("")
-    a("**Fixture (real SEC EDGAR data, MEASURED).**")
+    a(
+        "Labels: MEASURED (computed here from real SEC data), SYNTHETIC (computed on generated "
+        "or template data), FIXTURE (a stand-in for a producer file not yet imported), pending "
+        "(not run yet)."
+    )
+    a("")
+    a(f"**Release gate: {v_c['name']} against {v_b['name']} (SYNTHETIC).**")
+    a("")
+    traps = pd.Series([c["trap"] for c in cases]).value_counts().sort_index()
+    fixture_cases = sum(1 for c in cases if str(c.get("source", "")).startswith("FIXTURE"))
+    a(
+        f"Eval set: {len(cases)} cases ({', '.join(f'{t} {n}' for t, n in traps.items())}), "
+        f"of which {fixture_cases} are built from FIXTURE stand-ins for producer files. "
+        f"Regression queue: {len(regs)} distinct SYNTHETIC cases from the dismissal loop. "
+        f"k = {card['k']} reruns per case; reruns differ only through a seeded SYNTHETIC "
+        f"sampler (seed {cfg.seed})."
+    )
+    a("")
+    a(
+        "Checks: D1 every claim cites a fact; D2 the cited fact exists and belongs to the "
+        "account; D3 nothing cited or dated in the text was public after the as-of time; D4 "
+        "the dollar amounts, percentages, and names in the text match the cited facts; D5 "
+        "required caveats are present; D6 nothing cited was superseded (a departed executive, "
+        "a figure re-reported by more than 0.5%). D1 to D6 block; A1 (length) and A2 "
+        "(deal-risk flags) advise. pass^5 is the share of cases that pass all 5 reruns; "
+        "pass^1 is the share of single runs that pass."
+    )
+    a("")
+    a(
+        f"| criterion | flag | threshold | {v_b['name']} | {v_c['name']} | {v_c['name']} "
+        "pass^1 | status |"
+    )
+    a("|---|---|---|---|---|---|---|")
+    for c in card["criteria"]:
+        thr = "n/a" if c["threshold"] is None else f"{c['threshold']:.2f}"
+        n = (c.get("candidate") or {}).get("cases", 0)
+        a(
+            f"| {c['id']} {c['name']} ({c['metric']}, n = {n} cases) | "
+            f"{'blocking' if c['blocking'] else 'advisory'} | {thr} | {_metric(c['baseline'])} | "
+            f"{_metric(c['candidate'])} | {_pass1(c)} | {c['status']} |"
+        )
+    for h in card["human"]:
+        a(
+            f"| {h['id']} {h['name']} | advisory | n/a | pending human labels | "
+            f"pending human labels | n/a | {h['status']} |"
+        )
+    a("")
+    a(
+        "Intervals: 95% Wilson over cases (n is the number of cases; the k reruns of one case "
+        "are not independent draws)."
+    )
+    a("")
+    a("| set | cases | " + v_b["name"] + " PASS | " + v_c["name"] + " PASS | newly failing |")
+    a("|---|---|---|---|---|")
+    for s in card["split"]:
+        a(
+            f"| {s['name']} | {s['cases']} | {s['baseline_pass']} | {s['candidate_pass']} | "
+            f"{s['newly_failing']} |"
+        )
+    a("")
+    classes = sorted({k for d in card["newly_failing"] for k in d["candidate_classes"]})
+    a(
+        f"- What changed: {len(card['newly_failing'])} cases newly fail under {v_c['name']} "
+        f"({ev.get('newly_failing', 0)} of {ev.get('cases', 0)} eval cases, "
+        f"{rq.get('newly_failing', 0)} of {rq.get('cases', 0)} regression cases); error "
+        f"classes: {', '.join(classes) or 'none'}. Newly fixed: {len(card['newly_fixed'])}. "
+        f"Failing under both: {len(card['still_failing'])}."
+    )
+    per = ", ".join(f"{t['trap']} {t['candidate_pass']}/{t['cases']}" for t in card["per_trap"])
+    a(f"- Cases passing every rerun under {v_c['name']}, by trap: {per}.")
+    reg = card["regressions"]
+    roster_regs = sum("D6:roster" in r["origin"]["error_classes"] for r in regs)
+    a(
+        f"- {v_b['name']} passes every case by construction: the eval labels apply the same "
+        "as-of rules that v1 implements (written separately, in runner/cases.py), and the "
+        "regression cases are v0's errors, which v1 was built to fix. It shows the checks "
+        "accept a correct brief, not that the bar is hard."
+    )
+    tr = card.get("top_regression")
+    if tr and tr.get("evidence"):
+        e = tr["evidence"]
+        a(
+            f"- Top regression ({tr['case_id']}, planted): {v_c['name']} names "
+            f"{e['cited_person']} as {e['role']}; at the as-of time {e['current_person']} held "
+            f"the seat (change dated {e['change_event_date']}, public "
+            f"{e['change_public_at'][:10]}). The dates come from a real Item 5.02 filing used "
+            "only for its dates; the seat, role, and names are SYNTHETIC, and the filing does "
+            "not describe this change."
+        )
+    a(
+        f"- Repeat errors on the {reg['classed']} regression cases (the case fails again in "
+        f"its original error class): {v_b['name']} {reg['baseline_repeats']} of "
+        f"{reg['classed']}, {v_c['name']} {reg['candidate_repeats']} of {reg['classed']}."
+        + (
+            f" Those {roster_regs} are exactly the cases whose error was a stale roster row; "
+            "v0's stale figures stay fixed under v2."
+            if reg["candidate_repeats"] == roster_regs and classes == ["D6:roster"]
+            else ""
+        )
+    )
+    a(
+        f"- A2 rests on {traps.get('deal_risk', 0)} FIXTURE deal cases whose expected flags are "
+        "the DRAFT v0.1 rules applied to invented facts: passing shows the rules are wired, not "
+        "that they are right."
+    )
+    a(f"- Reliability arithmetic: 0.8^5 = {0.8**5:.5f}.")
+    a("")
+    a("**Real SEC data behind the traps (MEASURED).**")
     a("")
     kmin = min(fx.events["known_at"].min(), fx.facts["known_at"].min())
     kmax = max(fx.events["known_at"].max(), fx.facts["known_at"].max())
     a(
-        f"- {len(fx.universe)} public companies (pseudonymized as Acct-01 to Acct-12), "
+        f"- {len(fx.universe)} public companies (pseudonymized as Co-01 to Co-12), "
         f"{fx.events['accession'].nunique()} Form 8-K filings with {len(fx.events)} item rows, "
         f"{len(fx.facts)} XBRL fact rows; public between {kmin.date()} and {kmax.date()}. "
         f"Source: backcast tag {prov.get('tag')} at commit {str(prov.get('commit'))[:12]}."
@@ -123,105 +267,56 @@ def build_block() -> str:
     a(
         f"- Item 5.02 (officer change) items that became public after the weekly Monday "
         f"{REFRESH_HOUR_UTC}:00 UTC refresh covering their event date (schedule: ASSUMPTION): "
-        f"{_pct(la['f502_late'], la['f502'])}. "
-        f"All 8-K items: {_pct(la['items_late'], la['items'])}. "
-        "An incremental job keyed on event date never sees these rows."
+        f"{_pct(la['f502_late'], la['f502'])}. All 8-K items, excluding Item 9.01 exhibit "
+        f"rows: {_pct(la['items_late'], la['items'])}. An incremental job keyed on event date "
+        "never sees these rows."
     )
     a(
         f"- Fiscal-year revenue series (company, year, XBRL concept) re-reported later with a "
-        f"different value: {_pct(rs['restated'], rs['series'])}. A first-value-wins pipeline "
-        "quotes the stale number."
+        f"different value: {_pct(rr['changed'], rr['series'])}; {rr['material']} of them by "
+        "more than 0.5%. The filings do not say why in a field the fixture keeps, so the "
+        "cases call these re-reported, not restated. A first-value-wins pipeline quotes the "
+        "stale number."
     )
-    a("")
-    v_b, v_c = card["baseline"], card["candidate"]
-    a(
-        f"**Release gate: {v_c['name']} ({v_c['label']}) against {v_b['name']} "
-        f"({v_b['label']}). Verdict: {card['verdict']}.**"
-    )
-    a("")
-    traps = pd.Series([c["trap"] for c in cases]).value_counts().sort_index()
-    a(
-        f"Eval set: {len(cases)} cases ({', '.join(f'{t} {n}' for t, n in traps.items())}) plus "
-        f"{len(regs)} SYNTHETIC regression cases from the dismissal loop; k = {card['k']} reruns "
-        f"per case (reruns differ through the seeded SYNTHETIC sampler, seed {cfg.seed}). Traces "
-        "come from the deterministic reference workflow, not a model."
-    )
-    a("")
-    a(f"| criterion | flag | threshold | {v_b['name']} | {v_c['name']} | status |")
-    a("|---|---|---|---|---|---|")
-    for c in card["criteria"]:
-        thr = "n/a" if c["threshold"] is None else f"{c['threshold']:.2f}"
-        a(
-            f"| {c['id']} {c['name']} ({c['metric']}) | "
-            f"{'blocking' if c['blocking'] else 'advisory'} | {thr} | {_metric(c['baseline'])} | "
-            f"{_metric(c['candidate'])} | {c['status']} |"
-        )
-    for h in card["human"]:
-        a(
-            f"| {h['id']} {h['name']} | advisory | n/a | pending human labels | "
-            "pending human labels | PENDING |"
-        )
-    a("")
-    a(
-        "Values: pass^k (share of cases passing all k reruns) or pass rate, with 95% Wilson "
-        "intervals."
-    )
-    a("")
-    a(
-        f"- Newly failing under {v_c['name']}: {len(card['newly_failing'])} cases. Newly fixed: "
-        f"{len(card['newly_fixed'])}. Failing under both: {len(card['still_failing'])}."
-    )
-    per = ", ".join(f"{t['trap']} {t['candidate_pass']}/{t['cases']}" for t in card["per_trap"])
-    a(
-        f"- Cases passing every rerun under {v_c['name']}, by trap: {per}. "
-        f"{v_b['name']} passes {sum(t['baseline_pass'] for t in card['per_trap'])} of "
-        f"{card['cases']}."
-    )
-    tr = card.get("top_regression")
-    if tr and tr.get("evidence"):
-        e = tr["evidence"]
-        a(
-            f"- Top regression ({tr['case_id']}, planted): {v_c['name']} names "
-            f"{e['cited_person']} as {e['role']}; at the as-of time the seat had changed "
-            f"(dated {e['change_event_date']}, public {e['change_public_at'][:10]}). Names "
-            "SYNTHETIC; filing date and link real."
-        )
-    reg = card["regressions"]
-    a(
-        f"- Repeat errors on the {reg['queue']} regression cases (fails again in its original "
-        f"error class): {v_b['name']} {reg['baseline_repeats']} of {reg['classed']}, "
-        f"{v_c['name']} {reg['candidate_repeats']} of {reg['classed']}."
-    )
-    a(f"- Reliability arithmetic: 0.8^5 = {0.8**5:.5f}.")
     a("")
     a("**Dismissal loop and weekly line (SYNTHETIC seller events).**")
     a("")
     pre = weekly[weekly["version"] == "v0"]
     post = weekly[weekly["version"] == "v1"]
+    pre_rep = pre[pre["week"] > pre["week"].min()]
 
     def mean(df: pd.DataFrame, col: str) -> str:
         return f"{df[col].mean():.3f}" if len(df) else "n/a"
 
     a(
-        f"- {int(weekly['shown'].sum())} SYNTHETIC briefs over {len(weekly)} weeks: v0 in weeks "
-        f"{int(pre['week'].min())} to {int(pre['week'].max())}, v1 in weeks "
-        f"{int(post['week'].min())} to {int(post['week'].max())}."
+        f"- {int(weekly['shown'].sum())} SYNTHETIC briefs over {len(weekly)} weeks: v0 (the "
+        f"version before the fix) in weeks {int(pre['week'].min())} to "
+        f"{int(pre['week'].max())}, v1 in weeks {int(post['week'].min())} to "
+        f"{int(post['week'].max())}. Reactions are drawn from the gate's own findings, so the "
+        "change after the switch holds by construction; the loop shows mechanics, not a "
+        "measured effect."
     )
     a(
         f"- Mean weekly check pass rate: v0 {mean(pre, 'check_pass_rate')}, v1 "
         f"{mean(post, 'check_pass_rate')}. Uncorrected-use rate: v0 "
         f"{mean(pre, 'uncorrected_use_rate')}, v1 {mean(post, 'uncorrected_use_rate')}. "
-        f"Dismissal rate: v0 {mean(pre, 'dismissal_rate')}, v1 {mean(post, 'dismissal_rate')}."
+        f"Dismissal rate: v0 {mean(pre, 'dismissal_rate')}, v1 {mean(post, 'dismissal_rate')}. "
+        "Means are over exact weekly rates."
     )
+    dup = sum(int(r["origin"].get("duplicate_dismissals", 0)) for r in regs)
     a(
-        f"- Regression cases exported (wrong fact or stale): {int(weekly['exported'].sum())}. "
-        f"Mean weekly repeat-error rate: v0 {mean(pre, 'repeat_error_rate')}, v1 "
-        f"{mean(post, 'repeat_error_rate')}. Weekly table: reports/weekly_SYNTHETIC.md."
+        f"- Regression cases exported (wrong fact or stale): {int(weekly['exported'].sum())} "
+        f"distinct errors; {dup} later dismissals of an already exported error were linked to "
+        f"its case instead. Mean weekly repeat-error rate: v0 {mean(pre_rep, 'repeat_error_rate')} "
+        f"(weeks {int(pre_rep['week'].min())} to {int(pre_rep['week'].max())}; week 1 has no "
+        f"earlier export), v1 {mean(post, 'repeat_error_rate')}. Weekly table: "
+        "reports/weekly_SYNTHETIC.md."
     )
     a("")
     a("**Pending.**")
     a("")
-    a("- LLM-backed runner (v1 and v2 prompts on a model): pending run. Command: `make llm`.")
+    a("- Model run (v1 and v2 prompts on a model): pending run. Command: `make llm`.")
+    a(f"- Contamination probe: {contamination()}")
     imported = [j for j in card["judges"] if j["imported"]]
     a(
         f"- Judge criteria: {len(imported)} imported of {len(card['judges'])} listed; "
@@ -247,7 +342,14 @@ def _run(cmd: list[str]) -> str:
 
 def provenance() -> str:
     sha = _run(["git", "-C", str(REPO), "rev-parse", "HEAD"])
-    dirty = _run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no"])
+    # RESULTS.md and README.md are what this command writes; any other change means the
+    # numbers come from code or outputs that are not in the commit named above.
+    status = _run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=all"])
+    dirty = [
+        line
+        for line in status.splitlines()
+        if line.strip() and line[3:] not in {"RESULTS.md", "README.md"}
+    ]
     cfg = load_sampler_config()
     tools = [
         f"python {platform.python_version()}",
@@ -265,8 +367,11 @@ def provenance() -> str:
         [
             "<!-- provenance:start -->",
             f"- Command: `{COMMAND}`",
-            f"- Git SHA of the code: {sha}",
-            f"- Tracked files changed when run: {'none' if not dirty else 'yes (see git status)'}",
+            f"- Git SHA of the code: {sha} (the commit holding the code and every generated "
+            "output; RESULTS.md itself is committed after it)",
+            f"- Files differing from that commit when run, besides RESULTS.md and README.md: "
+            f"{'none' if not dirty else len(dirty)}",
+            "- Model ids: none (reference workflow; the model run is pending)",
             f"- Seeds: sampler {cfg.seed} (k = {cfg.k}); seller-event stream "
             f"{_stream_seed()} (feedback/params.yaml)",
             f"- Generated (UTC): {now}",

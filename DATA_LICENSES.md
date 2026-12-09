@@ -5,15 +5,17 @@
 All code in this repository is under the MIT License (`LICENSE`). `vendor/asofkit` is vendored
 unmodified from the backcast repository (MIT; `vendor/asofkit/LICENSE`, `VENDORED.md`). Three
 files in `gate/src` (`passk.rs`, `wilson.rs`, `agreement.rs`) contain code copied from the
-author's own crates ledgerbench, fair-eval-runner, and judgeaudit, each licensed
-MIT OR Apache-2.0 and used here under MIT; each file's header names the source repository,
+author's own crates ledgerbench, fair-eval-runner, and judgeaudit (private repositories), each
+licensed MIT OR Apache-2.0 and used here under MIT; each file's header names the source crate,
 file, and commit.
 
 ## U.S. Securities and Exchange Commission, EDGAR
 
 - **Used for.** Form 8-K item codes, event dates, acceptance times, accession numbers, filing
   index links, and fiscal-year XBRL values for 12 US public companies. Company names appear
-  only in `data/fixture/universe.csv`; the workflow and every brief use pseudonyms.
+  only in two fixture tables, `data/fixture/universe.csv` and `data/fixture/entities.parquet`
+  (EDGAR's registered names); the workflow, every brief, every case, and every model request
+  use pseudonyms (Co-01 to Co-12).
 - **How it arrives.** shipcard makes no request to sec.gov. `make fixture` reads the fixture
   that the backcast repository committed at tag `asofkit-v0.1.0` (commit
   `5f2caabe0734768d6c92637fe2fd6e74a21c20d2`) with `git archive`. backcast fetched it with a
@@ -35,13 +37,13 @@ file, and commit.
 
 | file | what | generator |
 |---|---|---|
-| `data/fixture/roster_SYNTHETIC.parquet` | invented executive names on four seats per company; every seat change reuses a real Item 5.02 filing's dates and link | `runner/roster.py` |
+| `data/fixture/roster_SYNTHETIC.parquet` | SYNTHETIC labels such as "CFO-08 (SYNTHETIC)" on four seats per company; every seat change reuses a real Item 5.02 filing's dates and link, and the filing does not describe that change | `runner/roster.py` |
 | `feedback/SYNTHETIC_events.parquet` | 288 SYNTHETIC meetings and seller reactions | `feedback/generator.py`, rates in `feedback/params.yaml` |
 | `evals/regressions/SYNTHETIC_regressions.jsonl` | regression cases exported from SYNTHETIC dismissals | `feedback/generator.py` |
-| `data/imports/fixtures/FIXTURE_*` | schema-valid stand-ins for three cross-repository files | `runner/contract_fixtures.py` |
+| `data/imports/fixtures/FIXTURE_*` | schema-valid stand-ins for three cross-repository files; invented facts on placeholder accounts (CIK 0000000000, synthetic:// links) | `runner/contract_fixtures.py` |
 
 Every SYNTHETIC table has an `is_synthetic` column or field. See docs/DATA_CARD_SYNTHETIC.md.
-Names are invented from two fixed lists; any match with a real person is a coincidence.
+Executive names are role labels with a number, so none can match a real person.
 
 ## Model outputs
 
@@ -55,7 +57,7 @@ in the gitignored `data/user/`).
 
 ## Third-party software (installed, not redistributed)
 
-Python runtime: anthropic (MIT), httpx (BSD-3-Clause), jsonschema (MIT), NumPy
+Python runtime: anthropic (Apache-2.0 since version 2.0; this lock has 2.18.0), httpx (BSD-3-Clause), jsonschema (MIT), NumPy
 (BSD-3-Clause), pandas (BSD-3-Clause), PyArrow (Apache-2.0), pydantic (MIT), PyYAML (MIT),
 DuckDB (MIT, via asofkit), and their dependencies; certifi (MPL-2.0) is used unmodified.
 Development only: pytest (MIT), ruff (MIT), Hypothesis (MPL-2.0, unmodified, never shipped).

@@ -6,20 +6,21 @@ person, seller, deal, or customer.
 
 ## Roster (`data/fixture/roster_SYNTHETIC.parquet`)
 
-- Four seats per company (CEO, CFO, CIO, COO), each filled at 2023-01-01 with an invented name
-  (two fixed lists of 32 given and 32 family names in `runner/roster.py`).
+- Four seats per company (CEO, CFO, CIO, COO), each filled at 2023-01-01 with a SYNTHETIC
+  label: the role and a running number, for example "CFO-08 (SYNTHETIC)" (`runner/roster.py`).
+  The labels cannot be mistaken for, or match, a real person.
 - Seat changes: each real Item 5.02 filing in the fixture reassigns one seat with probability
   0.6 (ASSUMPTION), seeded per filing. The change takes the filing's real event date,
-  `known_at`, accession, and link. The person is invented; the timing is real.
-- Why SYNTHETIC: 8-K text that names officers was not fetched (the SEC site refused generic
-  automated requests, and no personal contact details may go in the User-Agent). See
-  docs/VERIFICATION.md.
+  `known_at`, accession, and link. The person, the seat, and the change are SYNTHETIC; only
+  the timing is real, and the filing does not describe this change.
+- Why SYNTHETIC: this build reads no filing text, so it has no officer names. See
+  docs/VERIFICATION.md, section 1.
 
 ## Reference-workflow reruns (`workflows/exec_prep/sampler.yaml`)
 
 - Seed 20261208, k = 5. Per sentence: a phrasing variant; optional sentences omitted with
-  probability 0.25; for the fluent style only, a required caveat dropped with probability 0.2.
-  All ASSUMPTION. The reruns show how the gate handles variance, not how a model varies.
+  probability 0.25; required caveats dropped with probability 0 for both styles (the knob is
+  kept for tests). All ASSUMPTION. The reruns show how the gate handles variance, not how a model varies.
 
 ## Seller-event stream (`feedback/SYNTHETIC_events.parquet`)
 
@@ -30,7 +31,12 @@ person, seller, deal, or customer.
   dismissed with probability 0.6 (reason "stale" for a superseded row, "wrong_fact" otherwise),
   adjusted 0.25, accepted 0.15; any other brief is accepted 0.7, adjusted 0.15, dismissed 0.15
   for a non-factual reason (generic, not relevant, already knew) or, rarely, "wrong_fact".
-  All ASSUMPTION.
+  All ASSUMPTION. Because reactions follow the gate's own findings, the drop in dismissals
+  after v1 holds by construction.
+- Export: a "stale" or "wrong_fact" dismissal of a brief with a visible error becomes a
+  regression case. A later dismissal of the same error (same account, role, error classes,
+  and failing facts) is linked to the first case (`duplicate_dismissals`), not exported again.
+  A "wrong_fact" dismissal the gate cannot reproduce is not exported.
 - Columns: event_id, week, week_start, meeting_id, account, entity_id, as_of, meeting_role,
   user_persona, version, checks_passed, visible_error, failed_classes, reaction, reason,
   exported, regression_case_id, is_synthetic.
@@ -38,10 +44,13 @@ person, seller, deal, or customer.
 ## Deal signals and outcomes
 
 The deal-risk cases come from `data/imports/fixtures/FIXTURE_deal_risk_cases.jsonl` until
-backcast commits its export: real 8-K item facts (dates and links) plus invented CRM signals
-(executive sponsor present, mutual action plan present), invented OpportunityHistory CloseDate
-rows, and invented outcomes, in backcast's published fact vocabulary. Expected flags are known
-by construction, not hand-annotated.
+the backcast export is imported. Every fact in it is invented: 8-K item facts, CRM signals
+(executive sponsor present, mutual action plan present), and Salesforce-style
+OpportunityHistory CloseDate rows, in backcast's published fact vocabulary, on a placeholder
+company (CIK 0000000000) with synthetic:// links. No case links them to a fixture company. The
+producer schema requires an outcome field, so the FIXTURE file holds an invented one; the
+cases do not use it. Expected flags are the DRAFT v0.1 rules applied to these facts:
+known by construction, so passing them shows the rules are wired, not that they are right.
 
 ## Known biases
 

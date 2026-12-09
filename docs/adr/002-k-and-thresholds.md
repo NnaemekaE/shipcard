@@ -1,6 +1,6 @@
 # ADR 002: k = 5 reruns, pass^5 = 1.0 for blocking criteria
 
-Status: accepted for DRAFT v0.1. Deciders: applied AI reviewer, deployment lead.
+Status: proposed (DRAFT v0.1). Deciders: evaluation reviewer, deployment lead. Nobody has signed it yet.
 
 ## Context
 
@@ -20,14 +20,15 @@ The arithmetic that sets the bar: a check that passes 80% of runs passes all fiv
   regression cases. One flaky case blocks.
 - **Advisory thresholds:** A1 pass rate 0.9, A2 pass rate 0.8. Reported with 95% Wilson
   intervals; they move the verdict to SHIP WITH CAVEATS, never BLOCK.
-- **Intervals.** Every rate on the card carries a 95% Wilson interval. A perfect pass^5 on a
-  finite case set still has a lower bound below 1.0: the card shows the bound rather than
-  claiming certainty.
+- **Intervals.** Every rate on the card carries a 95% Wilson interval over cases: n is the
+  number of cases, because the k reruns of one case are not independent draws. A perfect
+  pass^5 on a finite case set still has a lower bound below 1.0: the card shows the bound
+  rather than claiming certainty.
 
 ## Consequences
 
-- The reference workflow's reruns differ only through a seeded SYNTHETIC sampler (phrasing,
-  optional sentences, and, for the fluent style only, dropped caveats). The numbers show how the
+- The reference workflow's reruns differ only through a seeded SYNTHETIC sampler (phrasing and
+  optional sentences; the caveat-drop rate is 0 for both styles). The numbers show how the
   gate treats variance; they say nothing about a real model until `make llm` runs.
 - k and the thresholds live in `card.yaml`. Changing them is a reviewed change to the card.
 - If an LLM run makes pass^5 = 1.0 unreachable on a criterion, the fix is the workflow or the

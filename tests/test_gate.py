@@ -52,6 +52,28 @@ def test_committed_card_blocks_the_planted_regression() -> None:
     assert card["newly_failing"] and not card["newly_fixed"]
 
 
+def test_committed_card_says_how_many_cases_changed_and_why() -> None:
+    """The planted bug is one roster bug: the BLOCK comes only from D6:roster cases, and the
+    summary states the counts per set and the reason in plain words."""
+    card = json.loads((REPORTS / "card_v1_v2.json").read_text())
+    classes = {k for d in card["newly_failing"] for k in d["candidate_classes"]}
+    assert classes == {"D6:roster"}
+    split = {s["name"]: s for s in card["split"]}
+    assert set(split) == {"eval set", "regression queue"}
+    assert sum(s["newly_failing"] for s in split.values()) == len(card["newly_failing"])
+    for name, s in split.items():
+        assert f"{s['newly_failing']} of {s['cases']} {name} cases" in card["summary"]
+    assert "names an executive who had already left" in card["summary"]
+    assert [c["id"] for c in card["criteria"] if c["status"] == "MISS"] == ["D6"]
+    n_cases = split["eval set"]["cases"] + split["regression queue"]["cases"]
+    d6 = next(c for c in card["criteria"] if c["id"] == "D6")
+    assert d6["candidate"]["cases"] == n_cases and d6["candidate"]["traces"] == 5 * n_cases
+    assert card["labels"]["gate_numbers"].startswith("SYNTHETIC")
+    assert "no model ran" in card["labels"]["briefs"]
+    top = card["top_regression"]
+    assert all("(SYNTHETIC)" in top["evidence"][k] for k in ("cited_person", "current_person"))
+
+
 def test_card_page_is_self_contained_and_says_block() -> None:
     html = (SITE / "card_v1_v2.html").read_text()
     assert "BLOCK" in html and "planted regression" in html
@@ -111,3 +133,4 @@ def test_kappa_subcommand(tmp_path: Path) -> None:
     )  # fmt: skip
     assert r.returncode == 0, r.stderr
     assert "0.5" in r.stdout
+    assert "95% bootstrap interval" in r.stdout

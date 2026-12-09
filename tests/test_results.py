@@ -45,4 +45,7 @@ def test_readme_opens_with_the_decision_then_the_card() -> None:
     heads = [h for h in readme.splitlines() if h.startswith("## ")]
     assert readme.splitlines()[2].startswith("**The decision this supports")
     assert heads[0].startswith("## The 2-minute artifact")
-    assert heads.index("## Results (MEASURED)") < heads.index("## Method")
+    assert heads.index("## Results") < heads.index("## Method")
+    block = extract_block(readme) or ""
+    assert block.lstrip().startswith(START) and "**Verdict: " in block.split("\n")[2]
+    assert "reports/card_v1_v2.md" in readme.split("## What is real")[0]

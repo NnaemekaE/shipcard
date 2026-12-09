@@ -2,19 +2,20 @@
 
 Where the design notes for this build and reality disagree, the build follows reality. Each
 entry says what was planned, what was found (with a source where one exists), and what the
-code does. Checked on 2026-12-08.
+code does. Checked on 2026-12-08 and updated on 2026-12-09.
 
 ## 1. Executive names cannot come from the 8-K text here
 
 - **Planned.** Executives, and who left when, from Item 5.02 filings.
-- **Found.** The submissions JSON gives item codes and dates, not names. Reading names needs the
-  filing documents on www.sec.gov, which refused requests from a generic automated User-Agent
-  during the backcast build. The SEC asks automated tools to identify themselves
+- **Found.** The fixture holds item codes and dates from EDGAR's submissions data, not
+  names. Names would need the filing documents themselves, and this repository makes no SEC
+  requests (section 8). The SEC asks automated tools to identify themselves
   (https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data), and this
   project puts no personal contact details in a User-Agent.
-- **Code.** `runner/roster.py` builds a SYNTHETIC roster: invented names on four seats, each
-  seat change pinned to a real Item 5.02 filing's event date, `known_at`, and link. The release
-  card and every brief say the names are SYNTHETIC.
+- **Code.** `runner/roster.py` builds a SYNTHETIC roster: labels such as "CFO-08 (SYNTHETIC)" on
+  four seats, each seat change dated by a real Item 5.02 filing's event date, `known_at`, and
+  link. The filing is used only for its dates; it does not describe the SYNTHETIC change, and
+  the card says so wherever it shows the link.
 
 ## 2. `known_at` is public availability, not the acceptance stamp
 
@@ -40,22 +41,29 @@ code does. Checked on 2026-12-08.
 
 - **Planned.** v2 is a prompt change plus a model swap.
 - **Found.** No model run is allowed in this build.
-- **Code.** `card.yaml` and the prompts carry the swap (v1 `claude-opus-5-5`, v2
-  `claude-sonnet-5-5`; both ASSUMPTION defaults, overridable with `SHIPCARD_MODEL_V1` and
-  `SHIPCARD_MODEL_V2`; check them against the provider's live model list before `make llm`,
-  for example https://platform.claude.com/docs/en/about-claude/models/overview). The model ids
-  were checked against the provider's model table on 2026-12-08. The reference workflow
-  reproduces the prompt change's effect deterministically (event-date context, fluent style).
-  Every LLM number reads "pending run".
+- **Code.** The swap was dropped: a second difference would make the card unable to say why a
+  case changed. Both versions name `claude-opus-5-5` in `card.yaml` (an ASSUMPTION default,
+  overridable with `SHIPCARD_MODEL_V1` and `SHIPCARD_MODEL_V2`; check it against the
+  provider's live model list before `make llm`, for example
+  https://platform.claude.com/docs/en/about-claude/models/overview). v2 differs from v1 in its
+  roster job (the planted bug) and in wording only; its wording drops no caveat. Every LLM
+  number reads "pending run", and RESULTS.md records "Model ids: none" until a model runs.
 
 ## 5. The planted regression is a data-layer bug, not only a prompt
 
 - **Found.** Real filings often arrive after a weekly job keyed on event date has already run
   for their week (the RESULTS block measures the share for Item 5.02). A prompt alone cannot
-  make a model name a departed executive if its context is correct; a context built by an
+  make a model name a departed executive if its context is correct; a roster built by an
   event-date job can.
-- **Code.** v2's context (`runner/context.py`, `event_date` mode) is the planted bug; its prompt
-  (`prompt_v2.md`) asks for the warmer style and event dates.
+- **Code.** v2's context (`runner/context.py`, `roster_event_date` mode) is the planted bug,
+  and the only one: its roster comes from the weekly event-date job, while its filings,
+  figures, and deal facts are read as of the known time, exactly like v1
+  (`tests/test_workflow.py::test_the_planted_bug_touches_only_the_roster`). So every case v2
+  newly fails is a roster case, and the card says how many. Its prompt (`prompt_v2.md`) asks
+  for a warmer style and still dates filings by when they became public. An earlier version
+  also kept first-reported figures and dropped caveats in some reruns; three faults made the
+  BLOCK impossible to attribute, so they were removed. The weekly job is an illustration
+  built for this demo, not a measured pipeline; only the late-arrival share is measured.
 
 ## 6. Fallback models are off by default
 
@@ -106,16 +114,40 @@ code does. Checked on 2026-12-08.
   thin-coverage badges are `High`, `Medium`, `Verify before quoting`, and `No public match`;
   two-bars judges criteria `c2_why_now` to `c6_would_change`.
 - **Code.** `schemas/*.schema.json` mirror the producers' schemas (a FIXTURE row may also carry
-  `label`). The FIXTURE files use the same vocabulary, and the working-tree exports of backcast
-  (251 rows) and territory-health (125 rows) validated against these schemas on 2026-12-08. The
+  `label`). The FIXTURE files use the same vocabulary. The FIXTURE deal facts are invented on a
+  placeholder company; they are not real 8-K items. The producers' own export files are not
+  imported or validated here: that is `make import`, a later integration step. The
   deal-risk rules in `runner/workflow.py` (DRAFT v0.1, ASSUMPTION) read 8-K items within 90 days
   of the as-of time, the latest CRM signal per attribute, and CloseDate pushes. backcast's own
   expected flags also use deal stage and revenue decline, which these rules do not read, so
   once the real file is imported the advisory A2 check will show misses. A2 is advisory by
   design (ADR 001); closing the gap is a reviewed change to the rules.
 
-## 12. Not done in this build
+## 12. The checks read the text, within limits
 
-- The 90-second recording and GitHub Pages hosting (out of scope); `site/` opens locally.
-- A screenshot of the card and a demo pull request blocked by the gate: no pull request is
-  opened from this build.
+- **Found.** A brief could state a figure, a date, or a name in its text that its structured
+  fields did not declare, and the gate would not see it.
+- **Code.** `gate/src/text.rs` reads dollar amounts (`$51.4B`, `$730M`, `$1,250`), signed and
+  worded percentages, ISO dates, and roster names out of each sentence. D4 fails a stated
+  amount or percentage that no declared number matches, a declared number the text never
+  states, and a roster name the sentence does not cite (a predecessor named in a cited
+  succession row is allowed). D3 fails a date later than the as-of time unless a cited deal
+  fact holds it (a planned close date). D1 fails an uncited sentence that states a date.
+  Limits: counts, spelled-out numbers, and dates in other formats are not read.
+
+## 13. Re-reported, not restated
+
+- **Found.** 8 of 51 fiscal-year revenue series change value in a later filing, one by
+  0.002%. The fixture does not record why a value changed (a restatement, a recast after a
+  business was separated, a reclassification), so "restated" would claim more than the data
+  shows.
+- **Code.** The cases and the card say "re-reported". D6 treats a re-reported figure as
+  superseded only when it moved by more than 0.5% (`CONFLICT_REL`, the same bar as conflicting
+  figures); a smaller change is not a trap and builds no case.
+
+## 14. Not done in this build
+
+- The 90-second recording and GitHub Pages hosting (out of scope); `site/` opens locally, and
+  `site/index.html` forwards to the card.
+- A demo pull request blocked by the gate: no pull request is opened from this build, so the
+  card lists that screenshot as pending.
