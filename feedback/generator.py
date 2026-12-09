@@ -10,10 +10,14 @@ feedback/params.yaml that depend only on what the gate found:
 - any other brief is mostly accepted, sometimes adjusted, sometimes dismissed for a
   non-factual reason (or, rarely, "wrong_fact" from a seller who misremembers).
 
-"wrong_fact" and "stale" dismissals are exported with an evidence snapshot to
-evals/regressions/SYNTHETIC_regressions.jsonl as gate-runnable cases, so the next gate run
-includes them. Everything here is SYNTHETIC: it shows the loop's mechanics, not any real
-seller's behavior.
+"wrong_fact" and "stale" dismissals of a brief with a visible error are exported with an
+evidence snapshot to evals/regressions/SYNTHETIC_regressions.jsonl as gate-runnable cases, so
+the next gate run includes them. A wrong-fact dismissal the gate cannot reproduce is not
+exported; it stays in the events for a person to triage. A dismissal of the same error (same
+account, role, error classes, and failing facts) as an earlier export is linked to that case
+instead of exported again, so the queue holds distinct errors. Everything here is SYNTHETIC: it
+shows the loop's mechanics, not any real seller's behavior. Because reactions are drawn from
+the gate's own findings, the drop in dismissals after the switch to v1 holds by construction.
 
 Stages (see the Makefile):
   python -m feedback.generator briefs   # meetings and briefs -> runs/stream/
@@ -190,6 +194,7 @@ def stage_events(p: Params) -> int:
     briefs = {t["case_id"]: t for t in read_jsonl(BRIEFS_FILE)}
     checks = {r["case_id"]: r for r in read_jsonl(CHECKS_FILE)}
     rows, regressions = [], []
+    seen: dict[tuple, dict] = {}
     for cid, c in cases.items():
         chk = checks[cid]
         classes = sorted({f["class"] for f in chk["failures"]})
@@ -197,9 +202,22 @@ def stage_events(p: Params) -> int:
         reaction, reason = react(p, cid, classes)
         week = int(c["week"])
         event_id = "evt_" + stable_hash(p.seed, cid)[:12]
-        exported = reaction == "dismissed" and reason in p.export_reasons
         reg_id = None
-        if exported:
+        err = sorted(_visible(classes))
+        # Only an error the gate can reproduce becomes a regression case. A wrong-fact
+        # dismissal of a brief the gate passed stays in the event log for a person to triage.
+        exported = reaction == "dismissed" and reason in p.export_reasons and bool(err)
+        key = (
+            c["input"]["entity_id"],
+            c["input"]["meeting_role"],
+            tuple(err),
+            tuple(sorted({f["fact_id"] for f in chk["failures"] if f.get("fact_id")})),
+        )
+        if exported and key in seen:
+            prior = seen[key]
+            prior["origin"]["duplicate_dismissals"] += 1
+            reg_id, exported = prior["case_id"], False
+        elif exported:
             reg_id = f"reg_{event_id}"
             failing = {f.get("sentence") for f in chk["failures"]}
             snapshot = [
@@ -207,7 +225,6 @@ def stage_events(p: Params) -> int:
                 for s in briefs[cid]["brief"]["sentences"]
                 if s["id"] in failing
             ]
-            err = sorted(c for c in _visible(classes))
             regressions.append(
                 {
                     "case_id": reg_id,
@@ -234,6 +251,7 @@ def stage_events(p: Params) -> int:
                         "reason": reason,
                         "error_classes": err,
                         "source_case": cid,
+                        "duplicate_dismissals": 0,
                     },
                     "evidence_snapshot": {
                         "as_of": c["input"]["as_of"],
@@ -246,6 +264,7 @@ def stage_events(p: Params) -> int:
                     "is_synthetic": True,
                 }
             )
+            seen[key] = regressions[-1]
         rows.append(
             {
                 "event_id": event_id,

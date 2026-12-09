@@ -4,7 +4,8 @@ Per week: the version served, briefs shown, blocking-check pass rate, uncorrecte
 (accepted without edits, divided by shown), dismissal rate, top dismissal reason, regression
 cases exported, and the repeat-error rate: the share of briefs shown that carry an error class
 already exported to evals/regressions/ in an earlier week. A fixed error class that comes back
-shows up here first.
+shows up here first. Week 1 has no earlier export, so its repeat-error rate is 0 by
+definition; means of that rate start at week 2.
 
 All rates are computed on SYNTHETIC events and are labeled SYNTHETIC wherever they appear.
 """
@@ -34,8 +35,14 @@ def _visible(classes: str) -> set[str]:
     return {c for c in classes.split(",") if c and c.split(":", 1)[0] in VISIBLE}
 
 
-def weekly_line(events: pd.DataFrame | None = None) -> pd.DataFrame:
+def weekly_line(events: pd.DataFrame | None = None, digits: int | None = 3) -> pd.DataFrame:
+    """One row per week. Rates are rounded to `digits` for display; pass None to keep them
+    exact (means over weeks are taken from exact rates, never from rounded ones)."""
     df = events if events is not None else pd.read_parquet(EVENTS_FILE)
+
+    def r(x: float) -> float:
+        return x if digits is None else round(x, digits)
+
     out = []
     exported_classes: set[str] = set()
     for week, g in df.sort_values(["week", "meeting_id"]).groupby("week", sort=True):
@@ -53,12 +60,12 @@ def weekly_line(events: pd.DataFrame | None = None) -> pd.DataFrame:
                 "week_start": g["week_start"].iloc[0],
                 "version": ",".join(sorted(g["version"].unique())),
                 "shown": shown,
-                "check_pass_rate": round(float(g["checks_passed"].mean()), 3),
-                "uncorrected_use_rate": round(float((g["reaction"] == "accepted").mean()), 3),
-                "dismissal_rate": round(len(dismissed) / shown, 3),
+                "check_pass_rate": r(float(g["checks_passed"].mean())),
+                "uncorrected_use_rate": r(float((g["reaction"] == "accepted").mean())),
+                "dismissal_rate": r(len(dismissed) / shown),
                 "top_dismissal_reason": top,
                 "exported": int(g["exported"].sum()),
-                "repeat_error_rate": round(repeat / shown, 3),
+                "repeat_error_rate": r(repeat / shown),
             }
         )
         for c in g.loc[g["exported"], "failed_classes"]:

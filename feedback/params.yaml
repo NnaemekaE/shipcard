@@ -17,7 +17,7 @@ reactions:
   # Every other brief, including one that silently misses a caveat.
   clean_brief: {accepted: 0.7, adjusted: 0.15, dismissed: 0.15}
 # Why a seller dismisses a clean brief. "wrong_fact" here is a seller who misremembers;
-# the gate cannot reproduce it, so its regression case carries no error class.
+# the gate cannot reproduce it, so it is not exported (it stays in the events for triage).
 clean_dismiss_reasons: {generic: 0.4, not_relevant: 0.3, already_knew: 0.25, wrong_fact: 0.05}
 # Dismissal reasons that export the brief's case to evals/regressions/.
 export_reasons: [wrong_fact, stale]
