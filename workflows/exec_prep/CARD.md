@@ -20,7 +20,7 @@
 | A1 | Length budget (at most 10 sentences and 170 words) | deterministic | pass rate | 0.90 | advisory |
 | A2 | Deal-risk flags surfaced (deal_risk cases) | deterministic | pass rate | 0.80 | advisory |
 | H1 | Deployment lead read-through of five briefs | human | PENDING HUMAN LABELS | n/a | advisory |
-| judges | from two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json; until then the FIXTURE file data/imports/fixtures/FIXTURE_accepted_judges.json; ACCEPTED only, kappa CI low at least 0.60 | judge | pass rate | n/a | advisory |
+| judges | from two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json (the FIXTURE file in data/imports/fixtures/ is only a fallback for a checkout with no import); ACCEPTED only, kappa CI low at least 0.60 | judge | pass rate | n/a | advisory |
 
 **Reliability.** k = 5. pass^k is the share of cases that pass in all k reruns. A check that passes 80% of runs passes all five reruns about a third of the time (0.8^5 = 0.33).
 

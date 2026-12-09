@@ -1,0 +1,248 @@
+{
+  "case_id": "36_deal_risk_backcast_20240101-opp-0136-20241223",
+  "expected": {
+    "expected_flags": [
+      "no_decision"
+    ],
+    "notes": "Flags must come only from facts known at the as-of time. backcast exports only such facts, so this case tests that every expected flag is surfaced (A2).",
+    "required_disclosures": [
+      "persona_not_on_record"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "backcast:Acct-15",
+    "as_of": "2024-12-23T14:00:00Z",
+    "case_facts": [
+      {
+        "attribute_or_event": "OpportunityHistory.StageName",
+        "fact_id": "sh_84420d7f53205cba#StageName",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-09-04T15:56:16Z",
+        "source_url": "synthetic://backcast/stage_history/sh_84420d7f53205cba",
+        "value": "Qualification"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.Amount",
+        "fact_id": "sh_84420d7f53205cba#Amount",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-09-04T15:56:16Z",
+        "source_url": "synthetic://backcast/stage_history/sh_84420d7f53205cba",
+        "value": 593000
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "sh_84420d7f53205cba#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-09-04T15:56:16Z",
+        "source_url": "synthetic://backcast/stage_history/sh_84420d7f53205cba",
+        "value": "2025-03-25"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.ForecastCategory",
+        "fact_id": "sh_84420d7f53205cba#ForecastCategory",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-09-04T15:56:16Z",
+        "source_url": "synthetic://backcast/stage_history/sh_84420d7f53205cba",
+        "value": "Pipeline"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.StageName",
+        "fact_id": "sh_73f4b24041949efb#StageName",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-10-11T18:05:07Z",
+        "source_url": "synthetic://backcast/stage_history/sh_73f4b24041949efb",
+        "value": "Discovery"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.Amount",
+        "fact_id": "sh_73f4b24041949efb#Amount",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-10-11T18:05:07Z",
+        "source_url": "synthetic://backcast/stage_history/sh_73f4b24041949efb",
+        "value": 593000
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "sh_73f4b24041949efb#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-10-11T18:05:07Z",
+        "source_url": "synthetic://backcast/stage_history/sh_73f4b24041949efb",
+        "value": "2025-03-25"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.ForecastCategory",
+        "fact_id": "sh_73f4b24041949efb#ForecastCategory",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-10-11T18:05:07Z",
+        "source_url": "synthetic://backcast/stage_history/sh_73f4b24041949efb",
+        "value": "Pipeline"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.StageName",
+        "fact_id": "sh_e50ee23f19b8a0f4#StageName",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-11-13T19:16:18Z",
+        "source_url": "synthetic://backcast/stage_history/sh_e50ee23f19b8a0f4",
+        "value": "Solution"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.Amount",
+        "fact_id": "sh_e50ee23f19b8a0f4#Amount",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-11-13T19:16:18Z",
+        "source_url": "synthetic://backcast/stage_history/sh_e50ee23f19b8a0f4",
+        "value": 593000
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "sh_e50ee23f19b8a0f4#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-11-13T19:16:18Z",
+        "source_url": "synthetic://backcast/stage_history/sh_e50ee23f19b8a0f4",
+        "value": "2025-03-25"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.ForecastCategory",
+        "fact_id": "sh_e50ee23f19b8a0f4#ForecastCategory",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-11-13T19:16:18Z",
+        "source_url": "synthetic://backcast/stage_history/sh_e50ee23f19b8a0f4",
+        "value": "Pipeline"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.StageName",
+        "fact_id": "sh_1ea4af261dd65b4a#StageName",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-12-12T19:17:35Z",
+        "source_url": "synthetic://backcast/stage_history/sh_1ea4af261dd65b4a",
+        "value": "Proposal"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.Amount",
+        "fact_id": "sh_1ea4af261dd65b4a#Amount",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-12-12T19:17:35Z",
+        "source_url": "synthetic://backcast/stage_history/sh_1ea4af261dd65b4a",
+        "value": 593000
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "sh_1ea4af261dd65b4a#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-12-12T19:17:35Z",
+        "source_url": "synthetic://backcast/stage_history/sh_1ea4af261dd65b4a",
+        "value": "2025-03-25"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.ForecastCategory",
+        "fact_id": "sh_1ea4af261dd65b4a#ForecastCategory",
+        "kind": "crm_opportunity_history",
+        "known_at": "2024-12-12T19:17:35Z",
+        "source_url": "synthetic://backcast/stage_history/sh_1ea4af261dd65b4a",
+        "value": "Best Case"
+      },
+      {
+        "attribute_or_event": "contacts_engaged",
+        "fact_id": "sg_6c9796464cddc845",
+        "kind": "crm_signal",
+        "known_at": "2024-09-04T15:57:16Z",
+        "source_url": "synthetic://backcast/signals/sg_6c9796464cddc845",
+        "value": 3
+      },
+      {
+        "attribute_or_event": "exec_sponsor_present",
+        "fact_id": "sg_0edb895375835bb6",
+        "kind": "crm_signal",
+        "known_at": "2024-09-04T15:57:16Z",
+        "source_url": "synthetic://backcast/signals/sg_0edb895375835bb6",
+        "value": true
+      },
+      {
+        "attribute_or_event": "mutual_action_plan_present",
+        "fact_id": "sg_5d1628989e447a0a",
+        "kind": "crm_signal",
+        "known_at": "2024-09-04T15:57:16Z",
+        "source_url": "synthetic://backcast/signals/sg_5d1628989e447a0a",
+        "value": false
+      },
+      {
+        "attribute_or_event": "contacts_engaged",
+        "fact_id": "sg_5631a2be4d52d0eb",
+        "kind": "crm_signal",
+        "known_at": "2024-09-18T17:41:03Z",
+        "source_url": "synthetic://backcast/signals/sg_5631a2be4d52d0eb",
+        "value": 4
+      },
+      {
+        "attribute_or_event": "8-K Item 2.02: Results of Operations and Financial Condition",
+        "fact_id": "ev_7be0257c33a5049e",
+        "kind": "sec_8k_item",
+        "known_at": "2024-01-19T11:59:24Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000008631224000004/0000086312-24-000004-index.htm",
+        "value": "report date 2024-01-19"
+      },
+      {
+        "attribute_or_event": "8-K Item 2.02: Results of Operations and Financial Condition",
+        "fact_id": "ev_35ecb1b9f7b89193",
+        "kind": "sec_8k_item",
+        "known_at": "2024-04-17T11:01:26Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000008631224000031/0000086312-24-000031-index.htm",
+        "value": "report date 2024-04-17"
+      },
+      {
+        "attribute_or_event": "8-K Item 5.07: Submission of Matters to a Vote of Security Holders",
+        "fact_id": "ev_1cd030cd57ada01c",
+        "kind": "sec_8k_item",
+        "known_at": "2024-05-17T20:16:02Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000110465924063014/0001104659-24-063014-index.htm",
+        "value": "report date 2024-05-15"
+      },
+      {
+        "attribute_or_event": "8-K Item 2.02: Results of Operations and Financial Condition",
+        "fact_id": "ev_55a9fa8de38f6dbb",
+        "kind": "sec_8k_item",
+        "known_at": "2024-07-19T10:59:10Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000008631224000050/0000086312-24-000050-index.htm",
+        "value": "report date 2024-07-19"
+      },
+      {
+        "attribute_or_event": "8-K Item 2.02: Results of Operations and Financial Condition",
+        "fact_id": "ev_26ff14deeadd263c",
+        "kind": "sec_8k_item",
+        "known_at": "2024-10-17T10:59:12Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000008631224000058/0000086312-24-000058-index.htm",
+        "value": "report date 2024-10-17"
+      },
+      {
+        "attribute_or_event": "revenue for 2023-07-01 to 2023-09-30",
+        "fact_id": "fa_15c7c757dc09492e",
+        "kind": "sec_xbrl_fact",
+        "known_at": "2024-10-17T11:01:01Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000008631224000059/0000086312-24-000059-index.htm",
+        "value": 10635000000
+      },
+      {
+        "attribute_or_event": "revenue for 2024-07-01 to 2024-09-30",
+        "fact_id": "fa_2fd5e9b489298ff4",
+        "kind": "sec_xbrl_fact",
+        "known_at": "2024-10-17T11:01:01Z",
+        "source_url": "https://www.sec.gov/Archives/edgar/data/86312/000008631224000059/0000086312-24-000059-index.htm",
+        "value": 11904000000
+      }
+    ],
+    "coverage": null,
+    "entity_id": null,
+    "meeting_role": "CFO",
+    "user_persona": "CRO"
+  },
+  "labels": "known by construction, not hand-annotated: the expected flags are backcast's, set by its generator's rules from the conditions visible at the as-of time",
+  "source": "IMPORT:backcast",
+  "synthetic_parts": [
+    "deal signals",
+    "close-date history",
+    "expected flags"
+  ],
+  "title": "Deal-risk case backcast:20240101-OPP-0136-20241223",
+  "trap": "deal_risk"
+}

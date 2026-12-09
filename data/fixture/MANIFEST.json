@@ -1,5 +1,5 @@
 {
-  "PROVENANCE.json": "de25232c8d77816b8d2aa2631811d7667ff5dcf393b0b06d780fa235c0f0a3d5",
+  "PROVENANCE.json": "ad5ef613964740d34ccb1b1c9c774f628177cbccf93775f6a1cd6c29bda98ccf",
   "edgar_events.parquet": "25a6f93a7d856a3bfcf8fb39db07fc7d75a29d381af420de4cfb9b0fd689c144",
   "entities.parquet": "e418065eb2b46442dd1f95627c167c3533e2309cd7f14b8a87cf8732c2a8d048",
   "filings.parquet": "de13955982ac5d8d9b694104bd4b70212c5276ab610defd78646a409f7436b07",

@@ -5,8 +5,8 @@
     "claim": "NOT A CLAIM about any company",
     "executives": "SYNTHETIC names, roles, and successions; a real Item 5.02 filing supplies only the dates",
     "facts": "real SEC EDGAR filing dates, links, and XBRL figures",
-    "fixture_cases": "8 case(s) built from FIXTURE stand-ins for producer files (deal risk, thin coverage); their expected labels hold by construction",
     "gate_numbers": "SYNTHETIC: computed on template briefs, with reruns from a seeded SYNTHETIC sampler and regression cases from the SYNTHETIC seller-event stream",
+    "imported_cases": "8 case(s) built from producer files imported with the producer commit SHA and file sha256 (backcast 4, territory-health 4); their expected labels are known by construction, not hand-annotated",
     "standard": "card, standard, and trap taxonomy: DRAFT v0.1"
   },
   "workflow": "exec_prep",
@@ -43,6 +43,7 @@
     "26 case(s) newly failing: passed every rerun under v1 and not under v2"
   ],
   "caveats": [
+    "A2 pass rate = 0.500 is below 0.80 (advisory)",
     "H1 (Deployment lead read-through of five briefs) is pending human labels",
     "traces come from the deterministic reference workflow; the LLM run is pending (make llm)"
   ],
@@ -319,31 +320,31 @@
       "baseline": {
         "cases": 4,
         "traces": 20,
-        "traces_pass": 20,
-        "cases_all_pass": 4,
-        "pass_hat_1": 1.0,
-        "pass_hat_k": 1.0,
-        "value": 1.0,
+        "traces_pass": 10,
+        "cases_all_pass": 2,
+        "pass_hat_1": 0.5,
+        "pass_hat_k": 0.5,
+        "value": 0.5,
         "ci": {
-          "low": 0.5101091635454027,
-          "high": 1.0
+          "low": 0.15003898915214947,
+          "high": 0.8499610108478506
         }
       },
       "candidate": {
         "cases": 4,
         "traces": 20,
-        "traces_pass": 20,
-        "cases_all_pass": 4,
-        "pass_hat_1": 1.0,
-        "pass_hat_k": 1.0,
-        "value": 1.0,
+        "traces_pass": 10,
+        "cases_all_pass": 2,
+        "pass_hat_1": 0.5,
+        "pass_hat_k": 0.5,
+        "value": 0.5,
         "ci": {
-          "low": 0.5101091635454027,
-          "high": 1.0
+          "low": 0.15003898915214947,
+          "high": 0.8499610108478506
         }
       },
-      "status": "PASS",
-      "note": ""
+      "status": "MISS",
+      "note": "A2 pass rate = 0.500 is below 0.80 (advisory)"
     }
   ],
   "newly_failing": [
@@ -752,7 +753,7 @@
       "candidate_pass": 27,
       "newly_failing": 13,
       "newly_fixed": 0,
-      "fixture_cases": 8
+      "fixture_cases": 0
     },
     {
       "name": "regression queue",
@@ -764,8 +765,8 @@
       "fixture_cases": 0
     }
   ],
-  "judges_source": "two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json; until then the FIXTURE file data/imports/fixtures/FIXTURE_accepted_judges.json",
-  "judges_label": "FIXTURE",
+  "judges_source": "two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json (the FIXTURE file in data/imports/fixtures/ is only a fallback for a checkout with no import)",
+  "judges_label": null,
   "judges": [
     {
       "id": "c2_why_now",
@@ -806,6 +807,15 @@
     {
       "id": "c6_would_change",
       "name": "Says what would change the recommendation",
+      "upstream_status": "PENDING_LABELS",
+      "imported": false,
+      "kappa_ci_low": null,
+      "badge": "not imported: PENDING_LABELS",
+      "result": "pending human labels"
+    },
+    {
+      "id": "bar1_entailment",
+      "name": "Bar 1 entailment: the cited source entails the sentence",
       "upstream_status": "PENDING_LABELS",
       "imported": false,
       "kappa_ci_low": null,
@@ -930,12 +940,12 @@
   ],
   "rollback": "If the weekly line shows a blocking-check pass rate below 1.0, or the wrong-fact plus stale dismissal rate doubles week over week, the deployment lead pins the previous version and files the dismissed briefs into evals/regressions/. The author ships a fix only through this gate.",
   "inputs": {
-    "card": "9a7dbae4c26040897ca2bc5923ef4f14745038e749e32ed4dd35068e3f89a277",
-    "cases": "a06d0ecb805a0d30d5f5ef14e3f3784a5b39b46fea888152068282e263116ba4",
+    "card": "5d88d9bdf97a8b34b917a6355a2279f2cd4c7a5d5fbe54e59ffca1ea5bc16200",
+    "cases": "f25ae529973479c44710514bf23135c5e12deabd52a9d7e4b2c2a4a4ca5a40bc",
     "fact_index": "4d9a3baff8c1bdcf3ecaf80f818531aff17010e82501f81e83e1977e584f7f2a",
-    "judges": "7a505583a9ca70caf8f97ad203653f4f9912df1b79115a676d3f462fe13200f7",
+    "judges": "6cc39713cc649c4e512604ae239f12df971fd30962126c5c7c7f5f9e2b800a8b",
     "regressions": "3da03b300d7d215d5645cb29158f7bad075047d978590d9e7d646e9e8742989a",
-    "traces_v1": "67e5dbcf45ddf759772e37e7568e5fcf0b898629428055fff9013dfe293602b3",
-    "traces_v2": "08f5d079460a05a42dbc3ce47bcf3009ab6c72fd87d3a24e320ff231f8eecb21"
+    "traces_v1": "5dd974b9a6c469dedad0d627ad30d27235d6ba7e8f4ad33e4b47e14346a038e1",
+    "traces_v2": "648b9ef57f5275bd57d00b9148fe21cbd2322c7cb241f79a2bd575a6606143d5"
   }
 }

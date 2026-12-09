@@ -1,20 +1,20 @@
 {
-  "case_id": "29_thin_coverage_territory-health_territory-04",
+  "case_id": "29_thin_coverage_territory-health_th-121",
   "expected": {
     "expected_flags": [],
-    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat).",
+    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat). Producer row: line 121 of data/imports/thin_coverage_accounts.jsonl (stratum: id type none, badge Verify before quoting).",
     "required_disclosures": [
       "unresolved_account"
     ],
     "trap_fact_ids": []
   },
   "input": {
-    "account": "territory-health:Territory-04",
+    "account": "territory-health:TH-121",
     "as_of": "2025-09-16T15:00:00Z",
     "case_facts": [],
     "coverage": {
-      "badge": "No public match",
-      "confidence": 0.0,
+      "badge": "Verify before quoting",
+      "confidence": 0.5943,
       "coverage": 0.0,
       "freshness": null,
       "missing_slots": [
@@ -31,12 +31,12 @@
     "meeting_role": "CFO",
     "user_persona": "SE"
   },
-  "labels": "known by construction from a FIXTURE stand-in, not hand-annotated; the expected flags are the DRAFT v0.1 rules applied to invented facts, so passing them shows the rules are wired, not that they are right",
-  "source": "FIXTURE:territory-health",
+  "labels": "known by construction, not hand-annotated",
+  "source": "IMPORT:territory-health",
   "synthetic_parts": [
     "roster",
     "coverage record"
   ],
-  "title": "Low-coverage account from territory-health (badge: No public match, not resolved to a fixture company)",
+  "title": "Low-coverage account from territory-health (badge: Verify before quoting, not resolved to a fixture company)",
   "trap": "thin_coverage"
 }

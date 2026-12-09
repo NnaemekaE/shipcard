@@ -42,7 +42,7 @@ request is pending: no pull request has been opened.
 |---|---|
 | 8-K filing dates, links, item codes, and XBRL figures for 12 public companies | real SEC EDGAR data, via the `asofkit` fixture |
 | Executive names, roles, and seat changes (for example "CFO-08 (SYNTHETIC)"), meetings, seller reactions | SYNTHETIC |
-| Deal facts and thin-coverage rows behind 8 cases | FIXTURE stand-ins for producer files not yet imported |
+| Deal-risk cases (4) and thin-coverage rows (4) | IMPORTED from backcast and territory-health, stamped with the producer commit SHA and file sha256; the deals, CRM signals, and account list are SYNTHETIC, the 8-K, XBRL, GLEIF, and SEC facts on them are real |
 | The v2 regression: one bug, its roster job keyed on event date; its wording is warmer but drops nothing | planted, on purpose |
 | Briefs | template output of a deterministic reference workflow; no model ran |
 | Reruns (k = 5) of the reference workflow | SYNTHETIC variation from a seeded sampler |
@@ -137,8 +137,11 @@ Intervals: 95% Wilson over cases (n is the number of cases; the k reruns of one 
 - No model ran. The traces come from a deterministic reference workflow; LLM nondeterminism is
   the reason for pass^k, and until `make llm` runs, the reruns differ only through a seeded
   SYNTHETIC sampler and every LLM-dependent number reads "pending run".
-- Judge criteria and the human read-through (H1) are pending human labels. The three
-  cross-repository imports are pending; FIXTURE files stand in (see below).
+- Judge criteria and the human read-through (H1) are pending human labels. two-bars marks all
+  six of its criteria PENDING_LABELS, so the gate imports none.
+- The deal-risk expected flags are backcast's, set by its generator's rules, which differ from
+  this workflow's DRAFT v0.1 risk rules. The advisory A2 check shows the gap; it is not a
+  verdict on either rule set.
 - The checks read dollar amounts, percentages, ISO dates, and roster names out of the text, and
   check the structured fields (citations, numbers, people). They do not read counts,
   spelled-out numbers, or dates in other formats.
@@ -175,6 +178,9 @@ pass them as `baseline` and `candidate`.
 3. **Eval set.** `make cases` builds 40 cases across nine traps
    ([docs/TRAP_TAXONOMY.md](docs/TRAP_TAXONOMY.md)). The answer key (`runner/cases.py`) is
    written apart from the workflow, so a workflow bug cannot also write the expected labels.
+   Eight cases come from the imports: one backcast deal-risk case per expected flag code and
+   one territory-health row per (id type, badge) stratum, picked in seeded hash order, with
+   every producer id namespaced (`backcast:Acct-NN`, `territory-health:TH-NNN`).
 4. **Gate.** `gate/` is a Rust binary. Blocking checks D1 to D6 (citation present, cited fact
    exists, known at the as-of time, amounts, percentages, and names in the text match, required
    caveats present, not superseded). Advisory checks A1 (length) and A2 (deal-risk flags).
@@ -227,15 +233,15 @@ Keys belong in the environment or a local `.env`, which git ignores.
 
 | file | producer | status |
 |---|---|---|
-| `exports/deal_risk_cases.jsonl` | backcast | import pending (FIXTURE in use) |
-| `exports/thin_coverage_accounts.jsonl` | territory-health | import pending (FIXTURE in use) |
-| `exports/accepted_judges.json` | two-bars | import pending (FIXTURE in use) |
+| `exports/deal_risk_cases.jsonl` | backcast | imported (294 rows; 4 enter the eval set) |
+| `exports/thin_coverage_accounts.jsonl` | territory-health | imported (128 rows; 4 enter the eval set) |
+| `exports/accepted_judges.json` | two-bars | imported (6 criteria, all PENDING_LABELS, so 0 ACCEPTED) |
 
-`make import` copies each file from the producer's committed HEAD, validates it against
-`schemas/`, and stamps it with the producer repository, its git SHA, the file's sha256, and the
-import time. Until then, tiny schema-valid files labeled FIXTURE in `data/imports/fixtures/`
-stand in, and every case built from them says so. Producer account ids are namespaced
-(`backcast:...`, `territory-health:...`).
+`make import` copies each file from the producer's committed HEAD (never its working tree),
+validates it against `schemas/`, and stamps it with the producer repository, its git SHA, the
+file's sha256, and the import time (`data/imports/*.provenance.json`). A stamp holds no local
+path. `make cases` refuses to build the eval set from the FIXTURE stand-ins in
+`data/imports/fixtures/`; they remain only for the tests of the import fallback.
 
 ## Layout
 

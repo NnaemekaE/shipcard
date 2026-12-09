@@ -1,0 +1,10 @@
+{
+  "contract": "thin_coverage_accounts",
+  "imported_at_utc": "2026-12-09T07:31:09Z",
+  "producer_git_sha": "ddbc8d7e7bf8b49104b3837675a36c603bea5dad",
+  "producer_path": "exports/thin_coverage_accounts.jsonl",
+  "producer_repo": "territory-health",
+  "rows": 128,
+  "schema": "schemas/thin_coverage_accounts.schema.json",
+  "sha256": "8b5e0e130cb889182221f257550a0e042034807b0ad53c17de21a519fbd9eac7"
+}

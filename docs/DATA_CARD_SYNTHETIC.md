@@ -43,14 +43,24 @@ person, seller, deal, or customer.
 
 ## Deal signals and outcomes
 
-The deal-risk cases come from `data/imports/fixtures/FIXTURE_deal_risk_cases.jsonl` until
-the backcast export is imported. Every fact in it is invented: 8-K item facts, CRM signals
-(executive sponsor present, mutual action plan present), and Salesforce-style
-OpportunityHistory CloseDate rows, in backcast's published fact vocabulary, on a placeholder
-company (CIK 0000000000) with synthetic:// links. No case links them to a fixture company. The
-producer schema requires an outcome field, so the FIXTURE file holds an invented one; the
-cases do not use it. Expected flags are the DRAFT v0.1 rules applied to these facts:
-known by construction, so passing them shows the rules are wired, not that they are right.
+The deal-risk cases come from backcast's `exports/deal_risk_cases.jsonl`, imported into
+`data/imports/` with the producer commit SHA and the file's sha256. The deals, their CRM
+signals (executive sponsor present, mutual action plan present, contacts engaged), and their
+Salesforce-style OpportunityHistory rows are SYNTHETIC; the 8-K item and XBRL facts attached to
+them are real public filings of the deal's account, known at the as-of time. Four of the 294
+cases enter the eval set, one per expected flag code, in seeded hash order, and never on a
+company that the other traps use. The cases name the account by backcast's pseudonym
+(`backcast:Acct-NN`) and carry no entity id. backcast's SYNTHETIC outcome is not copied into
+any case. Expected flags are backcast's, set by its generator's rules, which differ from this
+workflow's DRAFT v0.1 rules; RESULTS.md reports where they disagree.
+
+The thin-coverage cases come from territory-health's `exports/thin_coverage_accounts.jsonl`
+(a SYNTHETIC account list resolved against public GLEIF, SEC, and Wikidata records), imported
+the same way. Four rows enter the eval set, one per (id type, badge) stratum. The raw account
+name never enters a case.
+
+The FIXTURE stand-ins in `data/imports/fixtures/` are retired from the eval set. They remain
+only for the tests of the import fallback.
 
 ## Known biases
 

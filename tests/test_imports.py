@@ -143,3 +143,21 @@ def test_committed_imports_dir_holds_no_stale_import() -> None:
     for c in CONTRACTS.values():
         if c.imported().exists():
             assert c.provenance().exists(), f"{c.imported()} has no provenance stamp"
+
+
+@pytest.mark.parametrize("name", sorted(CONTRACTS))
+def test_committed_import_is_stamped_with_repo_commit_and_sha256(name: str) -> None:
+    """Every committed import names its producer repository, the producer commit, and the
+    file's sha256. A stamp never records a local filesystem path."""
+    c = CONTRACTS[name]
+    got = load(name)
+    assert got.source == "IMPORT", f"{name}: run make import"
+    stamp = got.provenance
+    assert stamp["producer_repo"] == c.producer
+    assert stamp["producer_path"] == c.path
+    assert len(stamp["producer_git_sha"]) == 40
+    assert set(stamp["producer_git_sha"]) <= set("0123456789abcdef")
+    assert stamp["sha256"] == hashlib.sha256(c.imported().read_bytes()).hexdigest()
+    for value in stamp.values():
+        text = str(value)
+        assert not text.startswith(("/", "~")) and ":\\" not in text, value

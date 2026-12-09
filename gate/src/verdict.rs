@@ -905,6 +905,23 @@ fn labels(
         "SYNTHETIC names, roles, and successions; a real Item 5.02 filing supplies only the dates"
             .into(),
     );
+    let mut imported: BTreeMap<&str, usize> = BTreeMap::new();
+    for c in inp.cases.iter() {
+        if let Some(producer) = c.source.strip_prefix("IMPORT:") {
+            *imported.entry(producer).or_default() += 1;
+        }
+    }
+    if !imported.is_empty() {
+        let n: usize = imported.values().sum();
+        let from: Vec<String> = imported.iter().map(|(p, k)| format!("{p} {k}")).collect();
+        l.insert(
+            "imported_cases".into(),
+            format!(
+                "{n} case(s) built from producer files imported with the producer commit SHA and file sha256 ({}); their expected labels are known by construction, not hand-annotated",
+                from.join(", ")
+            ),
+        );
+    }
     let fixture: usize = split.iter().map(|r| r.fixture_cases).sum();
     if fixture > 0 {
         l.insert(
@@ -1136,6 +1153,65 @@ generalization: g
         let r = run_with(CARD, &none, &[trace("reference")]);
         assert_eq!(r.verdict, SHIP_WITH_CAVEATS);
         assert!(r.labels["gate_numbers"].starts_with("SYNTHETIC"));
+    }
+
+    #[test]
+    fn imported_cases_are_labeled_and_an_advisory_miss_under_both_versions_only_caveats() {
+        let card: Card = serde_yaml_ng::from_str(CARD).unwrap();
+        let mut a = case("a");
+        a.source = "IMPORT:backcast".into();
+        let mut b = case("b");
+        b.source = "IMPORT:territory-health".into();
+        let cases = vec![a, b];
+        let index = FactIndex::new(vec![]).unwrap();
+        let judges = JudgeFile {
+            label: None,
+            criteria: vec![],
+        };
+        // Every blocking check passes; the advisory A1 fails on case "a" under both versions.
+        let res = |v: &str| -> Vec<TraceResult> {
+            ["a", "b"]
+                .iter()
+                .flat_map(|c| {
+                    (0..2).map(move |i| {
+                        serde_json::from_value(json!({
+                            "case_id": c, "trap": "control", "version": v, "run": i,
+                            "source": "llm", "sentences": 1, "words": 5,
+                            "results": {"D1": true, "A1": *c != "a"},
+                            "failures": [], "flags_surfaced": [], "flags_expected": []
+                        }))
+                        .unwrap()
+                    })
+                })
+                .collect()
+        };
+        let (base, cand) = (res("v1"), res("v2"));
+        let llm = [trace("llm")];
+        let r = decide(&GateInputs {
+            card: &card,
+            cases: &cases,
+            index: &index,
+            baseline_name: "v1",
+            candidate_name: "v2",
+            baseline_traces: &llm,
+            candidate_traces: &llm,
+            baseline: &base,
+            candidate: &cand,
+            judges: &judges,
+            inputs: BTreeMap::new(),
+        })
+        .unwrap();
+        assert_eq!(r.verdict, SHIP_WITH_CAVEATS, "{:?}", r.block_reasons);
+        assert!(r.newly_failing.is_empty());
+        assert!(
+            r.caveats.iter().any(|c| c.starts_with("A1")),
+            "{:?}",
+            r.caveats
+        );
+        let label = &r.labels["imported_cases"];
+        assert!(label.starts_with("2 case(s)"), "{label}");
+        assert!(label.contains("backcast 1, territory-health 1"), "{label}");
+        assert!(!r.labels.contains_key("fixture_cases"));
     }
 
     #[test]

@@ -123,6 +123,7 @@ fn banner(r: &GateReport) -> Vec<String> {
         ("gate_numbers", "Gate numbers"),
         ("executives", "Executive names, roles, and successions"),
         ("facts", "Facts"),
+        ("imported_cases", "IMPORTED"),
         ("fixture_cases", "FIXTURE"),
         ("candidate", "Candidate"),
         ("standard", "Status"),

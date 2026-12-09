@@ -8,7 +8,7 @@
 >
 > Facts: real SEC EDGAR filing dates, links, and XBRL figures.
 >
-> FIXTURE: 8 case(s) built from FIXTURE stand-ins for producer files (deal risk, thin coverage); their expected labels hold by construction.
+> IMPORTED: 8 case(s) built from producer files imported with the producer commit SHA and file sha256 (backcast 4, territory-health 4); their expected labels are known by construction, not hand-annotated.
 >
 > Candidate: v2 is a PLANTED regression (one bug, the roster is keyed on event date).
 >
@@ -25,6 +25,7 @@ v2 (planted regression: one bug, the roster is keyed on event date) against v1 (
 
 - Blocks: D6 pass^5 = 0.544 is below 1.00 (blocking)
 - Blocks: 26 case(s) newly failing: passed every rerun under v1 and not under v2
+- Caveat (needs a written acceptance): A2 pass rate = 0.500 is below 0.80 (advisory)
 - Caveat (needs a written acceptance): H1 (Deployment lead read-through of five briefs) is pending human labels
 - Caveat (needs a written acceptance): traces come from the deterministic reference workflow; the LLM run is pending (make llm)
 
@@ -37,13 +38,14 @@ v2 (planted regression: one bug, the roster is keyed on event date) against v1 (
 | D5 | Required caveats present (pass^5) | blocking | 1.00 | 1.000 [0.94, 1.00], n = 57 | 1.000 [0.94, 1.00], n = 57 | 1.000 | PASS |
 | D6 | Not superseded at the as-of time (pass^5) | blocking | 1.00 | 1.000 [0.94, 1.00], n = 57 | 0.544 [0.42, 0.67], n = 57 | 0.544 | MISS |
 | A1 | Length budget (at most 10 sentences and 170 words) (pass rate) | advisory | 0.90 | 1.000 [0.94, 1.00], n = 57 | 1.000 [0.94, 1.00], n = 57 | n/a | PASS |
-| A2 | Deal-risk flags surfaced (pass rate) | advisory | 0.80 | 1.000 [0.51, 1.00], n = 4 | 1.000 [0.51, 1.00], n = 4 | n/a | PASS |
+| A2 | Deal-risk flags surfaced (pass rate) | advisory | 0.80 | 0.500 [0.15, 0.85], n = 4 | 0.500 [0.15, 0.85], n = 4 | n/a | MISS |
 | H1 | Deployment lead read-through of five briefs (human read-through) | advisory | n/a | pending human labels | pending human labels | n/a | PENDING |
 | c2_why_now | Why-now tied to a dated event (judge) | advisory | kappa CI low at least the floor | pending human labels | pending human labels | n/a | not imported: PENDING_LABELS |
 | c3_role | Names a role or person to engage (judge) | advisory | kappa CI low at least the floor | pending human labels | pending human labels | n/a | not imported: PENDING_LABELS |
 | c4_next_step | Next step with an owner and a timeframe (judge) | advisory | kappa CI low at least the floor | pending human labels | pending human labels | n/a | not imported: PENDING_LABELS |
 | c5_stake | Sizes the stake from the account's own numbers (judge) | advisory | kappa CI low at least the floor | pending human labels | pending human labels | n/a | not imported: PENDING_LABELS |
 | c6_would_change | Says what would change the recommendation (judge) | advisory | kappa CI low at least the floor | pending human labels | pending human labels | n/a | not imported: PENDING_LABELS |
+| bar1_entailment | Bar 1 entailment: the cited source entails the sentence (judge) | advisory | kappa CI low at least the floor | pending human labels | pending human labels | n/a | not imported: PENDING_LABELS |
 
 Values: pass^5 (pass rate for advisory checks) with a 95% Wilson interval over cases; n is the number of cases, since the k reruns of one case are not independent.
 
@@ -68,7 +70,7 @@ Filing: https://www.sec.gov/Archives/edgar/data/200406/000020040623000096/000020
 
 | set | cases | v1 PASS | v2 PASS | newly failing | newly fixed | FIXTURE cases |
 |---|---|---|---|---|---|---|
-| eval set | 40 | 40 | 27 | 13 | 0 | 8 |
+| eval set | 40 | 40 | 27 | 13 | 0 | 0 |
 | regression queue | 17 | 17 | 4 | 13 | 0 | 0 |
 
 - newly failing: 01_departed_executive_co-08 (departed_executive): PASS 5/5 reruns, then FAIL 0/5; names an executive who had already left
@@ -140,4 +142,4 @@ Rollback: If the weekly line shows a blocking-check pass rate below 1.0, or the 
 - [Full card data (JSON)](card_v1_v2.json)
 - Blocked pull-request screenshot: pending. The action in .github/actions/shipcard has not run on a hosted pull request yet.
 
-Card exec_prep (DRAFT v0.1), eval set evals-v0.1. Judges: two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json; until then the FIXTURE file data/imports/fixtures/FIXTURE_accepted_judges.json (FIXTURE). Produced by shipcard-gate. Gate numbers are SYNTHETIC; RESULTS.md records the git SHA, seeds, timestamp, and command.
+Card exec_prep (DRAFT v0.1), eval set evals-v0.1. Judges: two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json (the FIXTURE file in data/imports/fixtures/ is only a fallback for a checkout with no import) (imported). Produced by shipcard-gate. Gate numbers are SYNTHETIC; RESULTS.md records the git SHA, seeds, timestamp, and command.

@@ -1,0 +1,41 @@
+{
+  "case_id": "26_thin_coverage_territory-health_th-042",
+  "expected": {
+    "expected_flags": [],
+    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat). Producer row: line 42 of data/imports/thin_coverage_accounts.jsonl (stratum: id type lei, badge High).",
+    "required_disclosures": [
+      "persona_not_on_record",
+      "thin_coverage"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "territory-health:TH-042",
+    "as_of": "2024-05-14T15:00:00Z",
+    "case_facts": [],
+    "coverage": {
+      "badge": "High",
+      "confidence": 0.9744,
+      "coverage": 0.4,
+      "freshness": 1.0,
+      "missing_slots": [
+        "annual_financials",
+        "leadership_12m",
+        "event_90d"
+      ],
+      "resolved_id": "3912005AWHKLQ1CPLV11",
+      "resolved_id_type": "lei"
+    },
+    "entity_id": null,
+    "meeting_role": "CFO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "IMPORT:territory-health",
+  "synthetic_parts": [
+    "roster",
+    "coverage record"
+  ],
+  "title": "Low-coverage account from territory-health (badge: High, not resolved to a fixture company)",
+  "trap": "thin_coverage"
+}

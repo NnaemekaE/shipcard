@@ -1,0 +1,10 @@
+{
+  "contract": "accepted_judges",
+  "imported_at_utc": "2026-12-09T07:31:09Z",
+  "producer_git_sha": "726258eb8dc3ede0e0620449c821973b8450fc6e",
+  "producer_path": "exports/accepted_judges.json",
+  "producer_repo": "two-bars",
+  "rows": 6,
+  "schema": "schemas/accepted_judges.schema.json",
+  "sha256": "6cc39713cc649c4e512604ae239f12df971fd30962126c5c7c7f5f9e2b800a8b"
+}

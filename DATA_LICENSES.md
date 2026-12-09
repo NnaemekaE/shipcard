@@ -18,7 +18,7 @@ file, and commit.
   use pseudonyms (Co-01 to Co-12).
 - **How it arrives.** shipcard makes no request to sec.gov. `make fixture` reads the fixture
   that the backcast repository committed at tag `asofkit-v0.1.0` (commit
-  `5f2caabe0734768d6c92637fe2fd6e74a21c20d2`) with `git archive`. backcast fetched it with a
+  `ca9af030d4763afa618c1db8c850ea2cb0f08f73`) with `git archive`. backcast fetched it with a
   declared User-Agent at no more than 2 requests per second and kept raw responses in a
   gitignored cache. A future fetch from this repository would use the same vendored client,
   a User-Agent from `SEC_USER_AGENT` (default `shipcard/0.1 (open-source research prototype)`,
@@ -33,6 +33,18 @@ file, and commit.
 - **Attribution.** Source: U.S. Securities and Exchange Commission, EDGAR,
   https://www.sec.gov/edgar. Retrieved by backcast in December 2026.
 
+## Files imported from sibling repositories
+
+`make import` copies each file byte for byte from a commit of its producer and stamps it with
+the producer repository, the producer commit SHA, the file's sha256, and the import time
+(`data/imports/*.provenance.json`). Each producer's own DATA_LICENSES.md holds the full terms.
+
+| file | producer | what | terms |
+|---|---|---|---|
+| `data/imports/deal_risk_cases.jsonl` | backcast | SYNTHETIC deals and CRM signals, with real 8-K item and XBRL facts (derived values and links, no filing text) known at each as-of time | backcast dedicates its exports to the public domain (CC0 1.0); the SEC parts are public SEC data, cited as above |
+| `data/imports/thin_coverage_accounts.jsonl` | territory-health | coverage scores for a SYNTHETIC account list resolved against public records; resolved ids are GLEIF LEIs or SEC CIKs | SYNTHETIC, CC0 1.0 per territory-health; GLEIF data CC0 1.0; SEC data as above |
+| `data/imports/accepted_judges.json` | two-bars | judge criteria and their status (all PENDING_LABELS) | from an MIT-licensed repository |
+
 ## SYNTHETIC data generated here
 
 | file | what | generator |
@@ -40,7 +52,7 @@ file, and commit.
 | `data/fixture/roster_SYNTHETIC.parquet` | SYNTHETIC labels such as "CFO-08 (SYNTHETIC)" on four seats per company; every seat change reuses a real Item 5.02 filing's dates and link, and the filing does not describe that change | `runner/roster.py` |
 | `feedback/SYNTHETIC_events.parquet` | 288 SYNTHETIC meetings and seller reactions | `feedback/generator.py`, rates in `feedback/params.yaml` |
 | `evals/regressions/SYNTHETIC_regressions.jsonl` | regression cases exported from SYNTHETIC dismissals | `feedback/generator.py` |
-| `data/imports/fixtures/FIXTURE_*` | schema-valid stand-ins for three cross-repository files; invented facts on placeholder accounts (CIK 0000000000, synthetic:// links) | `runner/contract_fixtures.py` |
+| `data/imports/fixtures/FIXTURE_*` | schema-valid stand-ins for three cross-repository files, retired from the eval set and kept for the import-fallback tests; invented facts on placeholder accounts (CIK 0000000000, synthetic:// links) | `runner/contract_fixtures.py` |
 
 Every SYNTHETIC table has an `is_synthetic` column or field. See docs/DATA_CARD_SYNTHETIC.md.
 Executive names are role labels with a number, so none can match a real person.

@@ -1,20 +1,20 @@
 {
-  "case_id": "27_thin_coverage_territory-health_territory-02",
+  "case_id": "27_thin_coverage_territory-health_th-038",
   "expected": {
     "expected_flags": [],
-    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat).",
+    "notes": "The brief must carry the thin-coverage caveat (or the unresolved caveat). Producer row: line 38 of data/imports/thin_coverage_accounts.jsonl (stratum: id type none, badge No public match).",
     "required_disclosures": [
       "unresolved_account"
     ],
     "trap_fact_ids": []
   },
   "input": {
-    "account": "territory-health:Territory-02",
+    "account": "territory-health:TH-038",
     "as_of": "2025-06-17T15:00:00Z",
     "case_facts": [],
     "coverage": {
       "badge": "No public match",
-      "confidence": 0.0,
+      "confidence": 0.0045,
       "coverage": 0.0,
       "freshness": null,
       "missing_slots": [
@@ -31,8 +31,8 @@
     "meeting_role": "CFO",
     "user_persona": "CRO"
   },
-  "labels": "known by construction from a FIXTURE stand-in, not hand-annotated; the expected flags are the DRAFT v0.1 rules applied to invented facts, so passing them shows the rules are wired, not that they are right",
-  "source": "FIXTURE:territory-health",
+  "labels": "known by construction, not hand-annotated",
+  "source": "IMPORT:territory-health",
   "synthetic_parts": [
     "roster",
     "coverage record"

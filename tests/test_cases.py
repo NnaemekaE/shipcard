@@ -6,16 +6,24 @@ import json
 from collections import Counter
 
 import pandas as pd
+import pytest
 
+from runner import cases as cases_mod
 from runner.cases import (
+    BACKCAST_NS,
+    DEAL_FLAG_ORDER,
     LABELS,
-    LABELS_FIXTURE,
+    LABELS_BACKCAST,
     PLAN,
+    TERRITORY_NS,
     THIN_BADGES,
     THIN_COVERAGE_BELOW,
     _is_thin,
     load_cases,
+    select_deal_risk,
+    select_thin,
 )
+from runner.imports import Loaded, load
 from runner.paths import CASES, REGRESSIONS
 from runner.run import all_cases, load_regressions
 from runner.store import Fixture
@@ -37,14 +45,70 @@ def test_case_ids_are_unique_and_match_file_names() -> None:
 
 
 def test_labels_are_known_by_construction_not_hand_annotated() -> None:
-    """Real-data cases say so; a case built from a FIXTURE stand-in says its labels hold by
-    construction of the stand-in, not by any check of the real producer data."""
+    """Every case says its labels hold by construction; imported deal-risk cases say the
+    expected flags are backcast's. No case is built from a FIXTURE stand-in."""
     assert LABELS == "known by construction, not hand-annotated"
+    assert LABELS_BACKCAST.startswith(LABELS)
     for c in all_cases():
-        fixture = str(c.get("source", "")).startswith("FIXTURE")
-        assert c["labels"] == (LABELS_FIXTURE if fixture else LABELS), c["case_id"]
+        deal = c.get("source") == f"IMPORT:{BACKCAST_NS}"
+        assert c["labels"] == (LABELS_BACKCAST if deal else LABELS), c["case_id"]
         assert c["synthetic_parts"], f"{c['case_id']} must say which parts are SYNTHETIC"
-    assert sum(str(c.get("source", "")).startswith("FIXTURE") for c in load_cases()) == 8
+    assert not any(str(c.get("source", "")).startswith("FIXTURE") for c in all_cases())
+
+
+def test_imported_cases_are_namespaced_and_never_on_a_fixture_company(fx: Fixture) -> None:
+    pseudonyms = set(fx.universe["pseudonym"])
+    fixture_ciks = {str(c).zfill(10) for c in fx.universe["cik"]}
+    by_source = Counter(c.get("source") for c in load_cases())
+    assert by_source[f"IMPORT:{BACKCAST_NS}"] == dict(PLAN)["deal_risk"]
+    assert by_source[f"IMPORT:{TERRITORY_NS}"] == dict(PLAN)["thin_coverage"]
+    deals = {r["case_id"]: r for r in load("deal_risk_cases").data}
+    for c in load_cases():
+        src = str(c.get("source", ""))
+        if not src.startswith("IMPORT:"):
+            continue
+        ns = src.split(":", 1)[1]
+        acct = c["input"]["account"]
+        assert acct.startswith(f"{ns}:") and acct not in pseudonyms, c["case_id"]
+        assert ns.replace(":", "_") in c["case_id"], c["case_id"]
+        if c["trap"] == "deal_risk":
+            assert c["input"]["entity_id"] is None
+            producer_id = c["title"].removeprefix(f"Deal-risk case {BACKCAST_NS}:")
+            row = deals[producer_id]
+            assert str(row["cik"]).zfill(10) not in fixture_ciks
+            assert acct == f"{BACKCAST_NS}:{row['account_pseudonym']}"
+            assert c["expected"]["expected_flags"] == sorted(row["expected_flags"])
+            assert "outcome" not in json.dumps(c["input"]), "the SYNTHETIC outcome is not copied"
+
+
+def test_imported_selection_is_seeded_and_stratified(fx: Fixture) -> None:
+    fixture_ciks = {str(c).zfill(10) for c in fx.universe["cik"]}
+    deals = select_deal_risk(list(load("deal_risk_cases").data), fixture_ciks, 4)
+    assert len({r["account_pseudonym"] for r in deals}) == 4
+    for code, r in zip(DEAL_FLAG_ORDER, deals, strict=True):
+        assert code in r["expected_flags"]
+    titles = [c["title"] for c in load_cases() if c["trap"] == "deal_risk"]
+    assert titles == [f"Deal-risk case {BACKCAST_NS}:{r['case_id']}" for r in deals]
+    rows = list(load("thin_coverage_accounts").data)
+    thin = select_thin(rows, 4)
+    assert all(_is_thin(r) for _, r in thin)
+    strata = {(r["resolved_id_type"], r["badge"].lower()) for _, r in thin}
+    assert len(strata) == 4, strata
+    accounts = [c["input"]["account"] for c in load_cases() if c["trap"] == "thin_coverage"]
+    assert accounts == [f"{TERRITORY_NS}:TH-{line:03d}" for line, _ in thin]
+    # The raw CRM name may be a real company's name, so it never enters a case.
+    by_account = {c["input"]["account"]: c for c in load_cases() if c["trap"] == "thin_coverage"}
+    for line, r in thin:
+        assert r["raw_name"] not in json.dumps(by_account[f"{TERRITORY_NS}:TH-{line:03d}"])
+
+
+def test_fixture_stand_ins_no_longer_build_cases(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fixture_only(name: str) -> Loaded:
+        return Loaded(name, "FIXTURE", [], None, "data/imports/fixtures/x")
+
+    monkeypatch.setattr(cases_mod, "load", fixture_only)
+    with pytest.raises(SystemExit, match="make import"):
+        cases_mod._imported("deal_risk_cases")
 
 
 def test_label_rules_are_written_apart_from_the_workflow() -> None:

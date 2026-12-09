@@ -99,10 +99,11 @@ acceptance_criteria:
     threshold: 0.8
     applies_to: [deal_risk]
     why: >-
-      The loss taxonomy is DRAFT v0.1, so flag recall informs but does not block. Until
-      backcast's export is imported, A2 rests on 4 FIXTURE deal cases whose expected flags are
-      the same DRAFT rules applied to invented facts: passing shows the rules are wired, not
-      that they are right.
+      The loss taxonomy is DRAFT v0.1, so flag recall informs but does not block. A2 rests on 4
+      imported backcast deal-risk cases (a seeded selection, one per flag code) whose expected
+      flags come from backcast's generator rules. Those rules differ from this workflow's
+      DRAFT rules (backcast also reads a revenue decline and counts one close-date push), so
+      a miss here is a question for the rule owners, not a release blocker.
   - id: H1
     name: Deployment lead read-through of five briefs
     check: human
@@ -114,8 +115,8 @@ acceptance_criteria:
 judges:
   source: >-
     two-bars exports/accepted_judges.json, imported by make import to
-    data/imports/accepted_judges.json; until then the FIXTURE file
-    data/imports/fixtures/FIXTURE_accepted_judges.json
+    data/imports/accepted_judges.json (the FIXTURE file in data/imports/fixtures/ is only a
+    fallback for a checkout with no import)
   rule: >-
     Import only criteria the upstream judge audit marked ACCEPTED. Judge criteria are advisory
     in v0.1 and never block; the gate has no blocking judge type.

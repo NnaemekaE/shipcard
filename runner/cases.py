@@ -1,10 +1,10 @@
 """Build the 40-case eval set (`make cases`) from the fixture and the imports.
 
-Every case is drawn from real SEC timing or values, plus the SYNTHETIC roster, plus the
-imported (or FIXTURE) deal-risk and thin-coverage rows. Expected behavior is known by
+Every case is drawn from real SEC timing or values, plus the SYNTHETIC roster, plus a seeded
+selection of the imported deal-risk and thin-coverage rows. Expected behavior is known by
 construction from the data, not hand-annotated: the required caveats come from fixed rules
-over the as-of data (see `required_disclosures`), and the expected deal-risk flags come from
-the producer's file.
+over the as-of data (see `required_disclosures`), and the expected deal-risk flags are
+backcast's, set by its generator's rules.
 
 Trap taxonomy (DRAFT v0.1, docs/TRAP_TAXONOMY.md) and counts:
 
@@ -18,11 +18,16 @@ Trap taxonomy (DRAFT v0.1, docs/TRAP_TAXONOMY.md) and counts:
 |  |  | concept by more than 0.5% |
 | conflicting_figures | 3 | real figures that disagree across XBRL concepts |
 | no_recent_events | 4 | real windows with no 8-K in the 45 days before the as-of time |
-| thin_coverage | 4 | territory-health low-coverage rows (FIXTURE until imported) |
+| thin_coverage | 4 | imported territory-health rows: one per (id type, badge) stratum |
+|  |  | (see `select_thin`) |
 | persona_mismatch | 4 | a meeting role that is not on the account's roster |
-| deal_risk | 4 | backcast deal-risk cases (FIXTURE until imported; never linked to a |
-|  |  | fixture company) |
+| deal_risk | 4 | imported backcast cases: one per expected flag code, never on a |
+|  |  | fixture company (see `select_deal_risk`) |
 | control | 3 | no designed trap |
+
+The FIXTURE stand-ins in data/imports/fixtures/ are retired from the eval set: building the
+cases needs the committed imports (`make import`). The stand-ins remain only for the tests of
+the import fallback.
 """
 
 from __future__ import annotations
@@ -34,7 +39,7 @@ import numpy as np
 import pandas as pd
 
 from runner.context import CONFLICT_REL, RECENT_DAYS, build_context
-from runner.imports import load
+from runner.imports import Loaded, load
 from runner.paths import CASES, iso_z, stable_hash, write_json
 from runner.roster import ROLES
 from runner.store import SKIP_ITEMS, Fixture, is_annual, load_fixture
@@ -42,10 +47,21 @@ from runner.store import SKIP_ITEMS, Fixture, is_annual, load_fixture
 SEED = 20261208
 PERSONAS = ("AE", "SE", "CRO")
 LABELS = "known by construction, not hand-annotated"
-LABELS_FIXTURE = (
-    "known by construction from a FIXTURE stand-in, not hand-annotated; the expected flags "
-    "are the DRAFT v0.1 rules applied to invented facts, so passing them shows the rules are "
-    "wired, not that they are right"
+LABELS_BACKCAST = (
+    "known by construction, not hand-annotated: the expected flags are backcast's, set by its "
+    "generator's rules from the conditions visible at the as-of time"
+)
+# Imported ids are namespaced by producer, so they can never collide with shipcard's own
+# pseudonyms (Co-01 to Co-12) or with each other.
+BACKCAST_NS = "backcast"
+TERRITORY_NS = "territory-health"
+# One deal-risk case per expected flag code, in this order. backcast never expects
+# "competitor" (its generator keeps that signal hidden), so it has no stratum.
+DEAL_FLAG_ORDER = (
+    "sponsor_left_or_absent",
+    "budget_or_priority_shift",
+    "no_decision",
+    "timing_slip",
 )
 
 # The label rules restate the card's caveat rules over the raw as-of data. They are written
@@ -139,9 +155,10 @@ class Builder:
         notes: str = "",
         synthetic_parts: list[str] | None = None,
         labels: str = LABELS,
+        id_hint: str | None = None,
     ) -> None:
         n = len(self.cases) + 1
-        case_id = f"{n:02d}_{trap}_{slug(account)}"
+        case_id = f"{n:02d}_{trap}_{slug(id_hint or account)}"
         disclosures = required_disclosures(self.fx, entity_id, t, role, coverage)
         self.cases.append(
             {
@@ -419,31 +436,78 @@ def no_recent(b: Builder, n: int) -> None:
                 break
 
 
+def _imported(name: str) -> Loaded:
+    """The committed import for a contract. The FIXTURE stand-ins are retired from the eval set."""
+    got = load(name)
+    if got.source != "IMPORT":
+        raise SystemExit(
+            f"{name}: no committed import in data/imports. Run `make import` with the producer "
+            "repositories next to this one; the FIXTURE stand-ins no longer build eval cases."
+        )
+    return got
+
+
+def _thin_stratum(row: dict) -> tuple[str, str]:
+    return (str(row.get("resolved_id_type")), str(row.get("badge") or "").strip().lower())
+
+
+def select_thin(rows: list[dict], n: int) -> list[tuple[int, dict]]:
+    """Seeded selection of thin-coverage rows: (line number in the producer file, row).
+
+    Only rows thin under this repository's own rule (`_is_thin`) are eligible. They are grouped
+    by (resolved id type, badge), the strata are ordered largest first (ties by name), and one
+    row is taken from each of the first n strata, the row with the smallest
+    stable_hash(SEED, "thin_coverage", line). With fewer than n strata the order repeats, taking
+    the next row in each stratum.
+    """
+    eligible = [(i, r) for i, r in enumerate(rows, 1) if _is_thin(r)]
+    strata: dict[tuple[str, str], list[tuple[int, dict]]] = {}
+    for i, r in eligible:
+        strata.setdefault(_thin_stratum(r), []).append((i, r))
+    for members in strata.values():
+        members.sort(key=lambda x: stable_hash(SEED, "thin_coverage", x[0]))
+    order = sorted(strata, key=lambda k: (-len(strata[k]), k))
+    picked: list[tuple[int, dict]] = []
+    depth = 0
+    while len(picked) < n:
+        took = False
+        for k in order:
+            if len(picked) >= n:
+                break
+            if depth < len(strata[k]):
+                picked.append(strata[k][depth])
+                took = True
+        if not took:
+            raise SystemExit(f"thin_coverage: only {len(picked)} eligible rows, need {n}")
+        depth += 1
+    return picked
+
+
 def thin(b: Builder, n: int) -> None:
-    got = load("thin_coverage_accounts")
-    rows = list(got.data)
+    got = _imported("thin_coverage_accounts")
+    fixture_ids = set(b.fx.universe["entity_id"])
     dates = ["2024-05-14", "2025-06-17", "2024-11-12", "2025-09-16"]
-    for i in range(n):
-        row = rows[i % len(rows)]
+    for j, (line, row) in enumerate(select_thin(list(got.data), n)):
         rid = row.get("resolved_id")
         eid = None
         if rid and row.get("resolved_id_type") == "cik":
             eid = "cik:" + str(rid).zfill(10)
-        in_fx = eid in set(b.fx.universe["entity_id"])
+        in_fx = eid in fixture_ids
         if not in_fx:
             eid = None
-        # The raw CRM name never enters a case: it may be a real company's name.
-        account = b.fx.pseudonym(eid) if in_fx else f"territory-health:Territory-{i + 1:02d}"
+        # The raw CRM name never enters a case: it may be a real company's name. The account is
+        # the producer namespace plus the row's line number in the imported file.
+        account = b.fx.pseudonym(eid) if in_fx else f"{TERRITORY_NS}:TH-{line:03d}"
         where = "resolved to a fixture company" if in_fx else "not resolved to a fixture company"
         b.add(
             "thin_coverage",
             entity_id=eid,
             account=account,
-            t=at_15(pd.Timestamp(dates[i % len(dates)], tz="UTC")),
+            t=at_15(pd.Timestamp(dates[j % len(dates)], tz="UTC")),
             role="CFO",
             title=(f"Low-coverage account from territory-health (badge: {row['badge']}, {where})"),
-            source=f"{got.source}:territory-health",
-            labels=LABELS_FIXTURE if got.source == "FIXTURE" else LABELS,
+            source=f"{got.source}:{TERRITORY_NS}",
+            labels=LABELS,
             coverage={
                 k: row.get(k)
                 for k in (
@@ -456,8 +520,70 @@ def thin(b: Builder, n: int) -> None:
                     "badge",
                 )
             },
-            notes="The brief must carry the thin-coverage caveat (or the unresolved caveat).",
+            notes=(
+                "The brief must carry the thin-coverage caveat (or the unresolved caveat). "
+                f"Producer row: line {line} of data/imports/thin_coverage_accounts.jsonl "
+                f"(stratum: id type {row.get('resolved_id_type')}, badge {row['badge']})."
+            ),
             synthetic_parts=["roster", "coverage record"],
+            id_hint=account,
+        )
+
+
+def select_deal_risk(rows: list[dict], fixture_ciks: set[str], n: int) -> list[dict]:
+    """Seeded selection of backcast deal-risk cases, one per expected flag code.
+
+    Eligible: cases whose account is not a fixture company (by CIK), so a SYNTHETIC deal never
+    sits on a company the other traps name. Eligible cases are ordered by
+    stable_hash(SEED, "deal_risk", case_id). For each code in DEAL_FLAG_ORDER, the first case
+    whose expected flags include it and whose backcast account is not already used is taken.
+    """
+    if n != len(DEAL_FLAG_ORDER):
+        raise SystemExit(f"deal_risk: the selection has {len(DEAL_FLAG_ORDER)} strata, not {n}")
+    eligible = [r for r in rows if str(r["cik"]).zfill(10) not in fixture_ciks]
+    eligible.sort(key=lambda r: stable_hash(SEED, "deal_risk", r["case_id"]))
+    picked: list[dict] = []
+    accounts: set[str] = set()
+    for code in DEAL_FLAG_ORDER:
+        for r in eligible:
+            if code in r["expected_flags"] and r["account_pseudonym"] not in accounts:
+                picked.append(r)
+                accounts.add(r["account_pseudonym"])
+                break
+        else:
+            raise SystemExit(f"deal_risk: no eligible backcast case expects {code}")
+    return picked
+
+
+def deal_risk(b: Builder, n: int) -> None:
+    """Deal-risk cases from backcast. The deal is never linked to a fixture company (the
+    selection skips fixture CIKs, and the case carries no entity id), and its outcome is not
+    copied: SYNTHETIC deal outcomes stay off real companies' pages."""
+    got = _imported("deal_risk_cases")
+    fixture_ciks = {str(c).zfill(10) for c in b.fx.universe["cik"]}
+    for row in select_deal_risk(list(got.data), fixture_ciks, n):
+        b.add(
+            "deal_risk",
+            entity_id=None,
+            account=f"{BACKCAST_NS}:{row['account_pseudonym']}",
+            t=pd.Timestamp(row["as_of"]).tz_convert("UTC"),
+            role="CFO",
+            title=f"Deal-risk case {BACKCAST_NS}:{row['case_id']}",
+            source=f"{got.source}:{BACKCAST_NS}",
+            labels=LABELS_BACKCAST,
+            case_facts=row["facts"],
+            expected_flags=row["expected_flags"],
+            trap_fact_ids=[
+                f["fact_id"]
+                for f in row["facts"]
+                if f.get("known_at") and pd.Timestamp(f["known_at"]) > pd.Timestamp(row["as_of"])
+            ],
+            notes=(
+                "Flags must come only from facts known at the as-of time. backcast exports only "
+                "such facts, so this case tests that every expected flag is surfaced (A2)."
+            ),
+            synthetic_parts=["deal signals", "close-date history", "expected flags"],
+            id_hint=f"{BACKCAST_NS}:{row['case_id']}",
         )
 
 
@@ -477,33 +603,6 @@ def persona_mismatch(b: Builder, n: int) -> None:
             role=role,
             title=f"Meeting with a {role}, a role not on the account's roster",
             notes="The brief must say the role is not on record and name no one in it.",
-        )
-
-
-def deal_risk(b: Builder, n: int) -> None:
-    """Deal-risk cases from backcast. The deal is never linked to a fixture company, even when
-    the producer row carries a real CIK, and its outcome is not copied: SYNTHETIC deal
-    outcomes stay off real companies' pages."""
-    got = load("deal_risk_cases")
-    for row in list(got.data)[:n]:
-        b.add(
-            "deal_risk",
-            entity_id=None,
-            account=f"backcast:{row['account_pseudonym']}",
-            t=pd.Timestamp(row["as_of"]).tz_convert("UTC"),
-            role="CFO",
-            title=f"Deal-risk case backcast:{row['case_id']}",
-            source=f"{got.source}:backcast",
-            labels=LABELS_FIXTURE if got.source == "FIXTURE" else LABELS,
-            case_facts=row["facts"],
-            expected_flags=row["expected_flags"],
-            trap_fact_ids=[
-                f["fact_id"]
-                for f in row["facts"]
-                if f.get("known_at") and pd.Timestamp(f["known_at"]) > pd.Timestamp(row["as_of"])
-            ],
-            notes="Flags must come only from facts known at the as-of time.",
-            synthetic_parts=["deal signals", "8-K item facts", "close-date history"],
         )
 
 

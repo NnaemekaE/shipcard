@@ -3,7 +3,7 @@
 - Source repository: backcast
 - Path in the source repository: `packages/asofkit`
 - Tag: `asofkit-v0.1.0`
-- Commit: `5f2caabe0734768d6c92637fe2fd6e74a21c20d2`
+- Commit: `ca9af030d4763afa618c1db8c850ea2cb0f08f73`
 - License: MIT (see `LICENSE` in this directory)
 - Changes: none. The code is unmodified. shipcard depends on it as a uv path dependency
   (`[tool.uv.sources]` in the top-level `pyproject.toml`) and never edits it.

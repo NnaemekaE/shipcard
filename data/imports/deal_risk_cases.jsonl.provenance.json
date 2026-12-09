@@ -1,0 +1,10 @@
+{
+  "contract": "deal_risk_cases",
+  "imported_at_utc": "2026-12-09T07:31:09Z",
+  "producer_git_sha": "41e07bebfda200d8295590ffce786bba7b50e584",
+  "producer_path": "exports/deal_risk_cases.jsonl",
+  "producer_repo": "backcast",
+  "rows": 294,
+  "schema": "schemas/deal_risk_cases.schema.json",
+  "sha256": "7dcf9fac77d56e06a6cf8e213869a3b0efe7c4df621ee3a4d221abfaf7c7e4ab"
+}

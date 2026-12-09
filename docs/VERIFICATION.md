@@ -108,20 +108,25 @@ code does. Checked on 2026-12-08 and updated on 2026-12-09.
   shapes left open in the design notes.
 - **Found.** All three producers now publish JSON Schemas (backcast `backcast/exports.py`,
   territory-health `exports/thin_coverage_accounts.schema.json`, two-bars
-  `schemas/accepted_judges.schema.json`), but none has committed its export file yet, so
-  `make import` reports "import pending". The producers' facts use kinds `sec_8k_item`
+  `schemas/accepted_judges.schema.json`). On 2026-12-09 all three export files were
+  committed, and `make import` copied them from backcast 41e07bebfda2, territory-health
+  ddbc8d7e7bf8, and two-bars 726258eb8dc3 (stamps in `data/imports/*.provenance.json`). Every
+  row validated against `schemas/`. The producers' facts use kinds `sec_8k_item`
   (attribute `8-K Item 5.02: <title>`), `crm_signal`, and `crm_opportunity_history`; the
   thin-coverage badges are `High`, `Medium`, `Verify before quoting`, and `No public match`;
   two-bars judges criteria `c2_why_now` to `c6_would_change`.
 - **Code.** `schemas/*.schema.json` mirror the producers' schemas (a FIXTURE row may also carry
-  `label`). The FIXTURE files use the same vocabulary. The FIXTURE deal facts are invented on a
-  placeholder company; they are not real 8-K items. The producers' own export files are not
-  imported or validated here: that is `make import`, a later integration step. The
-  deal-risk rules in `runner/workflow.py` (DRAFT v0.1, ASSUMPTION) read 8-K items within 90 days
-  of the as-of time, the latest CRM signal per attribute, and CloseDate pushes. backcast's own
-  expected flags also use deal stage and revenue decline, which these rules do not read, so
-  once the real file is imported the advisory A2 check will show misses. A2 is advisory by
-  design (ADR 001); closing the gap is a reviewed change to the rules.
+  `label`). `runner/cases.py` takes a seeded, stratified selection of the imports (one deal-risk
+  case per expected flag code, one thin-coverage row per id type and badge), namespaces every
+  producer id, and refuses to build cases from the FIXTURE stand-ins. The deal-risk rules in
+  `runner/workflow.py` (DRAFT v0.1, ASSUMPTION) read 8-K items within 90 days of the as-of
+  time, the latest CRM signal per attribute, and CloseDate pushes. backcast's expected flags
+  also use deal stage, days in stage, and a known revenue decline, and count one CloseDate push
+  as a slip, so the advisory A2 check shows misses on the imported cases (RESULTS.md lists
+  them). A2 is advisory by design (ADR 001); closing the gap is a reviewed change to the rules,
+  not something this integration step decides.
+- **Judges.** two-bars lists six criteria, all PENDING_LABELS, so the gate imports none (0 of
+  6) and shows each as not imported.
 
 ## 12. The checks read the text, within limits
 

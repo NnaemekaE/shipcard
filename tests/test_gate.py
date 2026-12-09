@@ -64,7 +64,16 @@ def test_committed_card_says_how_many_cases_changed_and_why() -> None:
     for name, s in split.items():
         assert f"{s['newly_failing']} of {s['cases']} {name} cases" in card["summary"]
     assert "names an executive who had already left" in card["summary"]
-    assert [c["id"] for c in card["criteria"] if c["status"] == "MISS"] == ["D6"]
+    blocking_miss = [c["id"] for c in card["criteria"] if c["blocking"] and c["status"] == "MISS"]
+    assert blocking_miss == ["D6"]
+    # The only advisory miss is A2, the same under both versions: the imported backcast labels
+    # and the DRAFT v0.1 rules disagree. It is a caveat, never a block reason.
+    advisory_miss = [c for c in card["criteria"] if not c["blocking"] and c["status"] == "MISS"]
+    assert [c["id"] for c in advisory_miss] == ["A2"]
+    a2 = advisory_miss[0]
+    assert a2["baseline"]["value"] == a2["candidate"]["value"]
+    assert not any("A2" in r for r in card["block_reasons"])
+    assert any(c.startswith("A2") for c in card["caveats"])
     n_cases = split["eval set"]["cases"] + split["regression queue"]["cases"]
     d6 = next(c for c in card["criteria"] if c["id"] == "D6")
     assert d6["candidate"]["cases"] == n_cases and d6["candidate"]["traces"] == 5 * n_cases

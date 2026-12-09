@@ -32,7 +32,7 @@ def test_note_names_source_tag_and_commit() -> None:
     text = NOTE.read_text("utf-8")
     assert "Source repository: backcast" in text
     assert "`asofkit-v0.1.0`" in text
-    assert "`5f2caabe0734768d6c92637fe2fd6e74a21c20d2`" in text
+    assert "`ca9af030d4763afa618c1db8c850ea2cb0f08f73`" in text
     assert "unmodified" in text
 
 

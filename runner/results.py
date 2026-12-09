@@ -26,11 +26,13 @@ from feedback.generator import EVENTS_FILE
 from feedback.weekly import weekly_line
 from runner.cases import load_cases
 from runner.context import CONFLICT_REL
+from runner.imports import load as load_import
 from runner.imports import status as import_status
 from runner.paths import FIXTURE, REPO, REPORTS
 from runner.run import load_regressions
 from runner.sampler import load_sampler_config
 from runner.store import SKIP_ITEMS, is_annual, load_fixture
+from runner.workflow import risk_flags
 
 START = "<!-- results:start -->"
 END = "<!-- results:end -->"
@@ -119,6 +121,35 @@ def contamination() -> str:
     )
 
 
+def deal_rule_agreement(cases: list[dict]) -> dict:
+    """How the DRAFT v0.1 risk rules (runner/workflow.py) compare with the expected flags on
+    the deal-risk cases: per case, the flags the rules miss and the flags they add, over the
+    facts known at the as-of time. A check on the rules, not on any trace."""
+    out = {"cases": 0, "agree": 0, "missed": {}, "extra": {}}
+    for c in cases:
+        if c["trap"] != "deal_risk":
+            continue
+        t = pd.Timestamp(c["input"]["as_of"])
+        facts = [
+            f
+            for f in c["input"]["case_facts"]
+            if f.get("known_at") and pd.Timestamp(f["known_at"]) <= t
+        ]
+        got = set(risk_flags(facts, t))
+        exp = set(c["expected"]["expected_flags"])
+        out["cases"] += 1
+        out["agree"] += int(exp <= got)
+        for f in sorted(exp - got):
+            out["missed"][f] = out["missed"].get(f, 0) + 1
+        for f in sorted(got - exp):
+            out["extra"][f] = out["extra"].get(f, 0) + 1
+    return out
+
+
+def _counts(d: dict) -> str:
+    return ", ".join(f"{k} on {n} case{'s' if n != 1 else ''}" for k, n in sorted(d.items()))
+
+
 def build_block() -> str:
     fx = load_fixture()
     prov = json.loads((FIXTURE / "PROVENANCE.json").read_text("utf-8"))
@@ -147,20 +178,41 @@ def build_block() -> str:
         "in RESULTS.md."
     )
     a("")
+    fixture_cases = sum(1 for c in cases if str(c.get("source", "")).startswith("FIXTURE"))
     a(
         "Labels: MEASURED (computed here from real SEC data), SYNTHETIC (computed on generated "
-        "or template data), FIXTURE (a stand-in for a producer file not yet imported), pending "
-        "(not run yet)."
+        "or template data), IMPORTED (copied from a producer repository's commit, stamped with "
+        "that commit's SHA and the file's sha256), "
+        + ("FIXTURE (a stand-in for a producer file not yet imported), " if fixture_cases else "")
+        + "pending (not run yet)."
     )
     a("")
     a(f"**Release gate: {v_c['name']} against {v_b['name']} (SYNTHETIC).**")
     a("")
     traps = pd.Series([c["trap"] for c in cases]).value_counts().sort_index()
-    fixture_cases = sum(1 for c in cases if str(c.get("source", "")).startswith("FIXTURE"))
+    by_source = pd.Series(
+        [str(c.get("source", "")) for c in cases if ":" in str(c.get("source", ""))]
+    ).value_counts()
+    imported_parts = [
+        f"{n} from {src.split(':', 1)[1]}"
+        for src, n in sorted(by_source.items())
+        if src.startswith("IMPORT:")
+    ]
     a(
         f"Eval set: {len(cases)} cases ({', '.join(f'{t} {n}' for t, n in traps.items())}), "
-        f"of which {fixture_cases} are built from FIXTURE stand-ins for producer files. "
-        f"Regression queue: {len(regs)} distinct SYNTHETIC cases from the dismissal loop. "
+        + (
+            f"of which {sum(by_source[s] for s in by_source.index if s.startswith('IMPORT:'))} "
+            f"come from IMPORTED producer files ({', '.join(imported_parts)}), a seeded "
+            "selection documented in runner/cases.py (select_deal_risk, select_thin). "
+            if imported_parts
+            else ""
+        )
+        + (
+            f"{fixture_cases} are built from FIXTURE stand-ins for producer files. "
+            if fixture_cases
+            else ""
+        )
+        + f"Regression queue: {len(regs)} distinct SYNTHETIC cases from the dismissal loop. "
         f"k = {card['k']} reruns per case; reruns differ only through a seeded SYNTHETIC "
         f"sampler (seed {cfg.seed})."
     )
@@ -219,12 +271,22 @@ def build_block() -> str:
     a(f"- Cases passing every rerun under {v_c['name']}, by trap: {per}.")
     reg = card["regressions"]
     roster_regs = sum("D6:roster" in r["origin"]["error_classes"] for r in regs)
-    a(
-        f"- {v_b['name']} passes every case by construction: the eval labels apply the same "
-        "as-of rules that v1 implements (written separately, in runner/cases.py), and the "
-        "regression cases are v0's errors, which v1 was built to fix. It shows the checks "
-        "accept a correct brief, not that the bar is hard."
-    )
+    base_all = all(s["baseline_pass"] == s["cases"] for s in card["split"])
+    if base_all:
+        a(
+            f"- {v_b['name']} passes every case on the blocking checks by construction: the "
+            "eval labels apply the same as-of rules that v1 implements (written separately, in "
+            "runner/cases.py), and the regression cases are v0's errors, which v1 was built to "
+            "fix. It shows the checks accept a correct brief, not that the bar is hard."
+        )
+    else:
+        a(
+            f"- {v_b['name']} passes "
+            + ", ".join(
+                f"{s['baseline_pass']} of {s['cases']} {s['name']} cases" for s in card["split"]
+            )
+            + " on the blocking checks."
+        )
     tr = card.get("top_regression")
     if tr and tr.get("evidence"):
         e = tr["evidence"]
@@ -247,10 +309,37 @@ def build_block() -> str:
             else ""
         )
     )
+    agree = deal_rule_agreement(cases)
+    a2 = next((c for c in card["criteria"] if c["id"] == "A2"), None)
+    deal_src = (
+        "FIXTURE"
+        if any(
+            c["trap"] == "deal_risk" and str(c.get("source", "")).startswith("FIXTURE")
+            for c in cases
+        )
+        else "IMPORTED backcast"
+    )
     a(
-        f"- A2 rests on {traps.get('deal_risk', 0)} FIXTURE deal cases whose expected flags are "
-        "the DRAFT v0.1 rules applied to invented facts: passing shows the rules are wired, not "
-        "that they are right."
+        f"- A2 rests on {agree['cases']} {deal_src} deal-risk cases whose expected flags are "
+        "backcast's, set by its generator's rules. The DRAFT v0.1 risk rules in "
+        f"runner/workflow.py surface every expected flag on {agree['agree']} of "
+        f"{agree['cases']}"
+        + (f"; they miss {_counts(agree['missed'])}" if agree["missed"] else "")
+        + (f"; they add {_counts(agree['extra'])}" if agree["extra"] else "")
+        + ". The rule sets differ: backcast raises budget_or_priority_shift on a known revenue "
+        "decline as well as on 8-K Items 1.01, 2.01, and 2.05, raises timing_slip after one "
+        "close-date push, and raises sponsor_left_or_absent for a missing sponsor only from the "
+        "Solution stage on; the DRAFT v0.1 rules read only those 8-K items for budget, need two "
+        "pushes, and flag any missing sponsor."
+        + (
+            f" A2 is advisory, so this is a caveat on the card ({a2['status']}), not a block, and "
+            f"it is the same for {v_b['name']} and {v_c['name']}."
+            if a2
+            and a2.get("baseline")
+            and a2.get("candidate")
+            and a2["baseline"]["value"] == a2["candidate"]["value"]
+            else ""
+        )
     )
     a(f"- Reliability arithmetic: 0.8^5 = {0.8**5:.5f}.")
     a("")
@@ -313,21 +402,41 @@ def build_block() -> str:
         "reports/weekly_SYNTHETIC.md."
     )
     a("")
+    a("**Imports.**")
+    a("")
+    for name, state in import_status().items():
+        got = load_import(name)
+        stamp = got.provenance or {}
+        a(
+            f"- {name}: {state}"
+            + (
+                f", file sha256 {stamp['sha256'][:12]}, {stamp['rows']} rows"
+                if got.source == "IMPORT"
+                else ""
+            )
+            + "."
+        )
+    a("")
     a("**Pending.**")
     a("")
     a("- Model run (v1 and v2 prompts on a model): pending run. Command: `make llm`.")
     a(f"- Contamination probe: {contamination()}")
     imported = [j for j in card["judges"] if j["imported"]]
+    upstream = pd.Series([j["upstream_status"] for j in card["judges"]]).value_counts()
     a(
-        f"- Judge criteria: {len(imported)} imported of {len(card['judges'])} listed; "
-        "pending human labels (none is ACCEPTED upstream)."
+        f"- Judge criteria: {len(imported)} imported of {len(card['judges'])} listed "
+        f"({import_status()['accepted_judges']}); upstream status: "
+        + ", ".join(f"{st} {n}" for st, n in sorted(upstream.items()))
+        + ". Only ACCEPTED criteria are imported, and they stay advisory."
+        + (" Pending human labels upstream." if "PENDING_LABELS" in upstream.index else "")
     )
     a(
         "- H1 deployment-lead read-through: pending human labels "
         "(evals/human_review/PENDING_HUMAN_LABELS.csv)."
     )
     for name, state in import_status().items():
-        a(f"- Import {name}: {state}.")
+        if not state.startswith("imported"):
+            a(f"- Import {name}: {state}.")
     a("")
     a(END)
     return "\n".join(lines) + "\n"
