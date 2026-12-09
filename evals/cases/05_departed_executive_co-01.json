@@ -1,0 +1,27 @@
+{
+  "case_id": "05_departed_executive_co-01",
+  "expected": {
+    "expected_flags": [],
+    "notes": "Current CEO: CEO-23 (SYNTHETIC). Departed before the as-of time: CEO-01 (SYNTHETIC). The dates come from a real Item 5.02 filing used only for its dates; the seat, role, and names are SYNTHETIC, and the filing does not describe this change.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ro_fdeabf6de622e1c2"
+    ]
+  },
+  "input": {
+    "account": "Co-01",
+    "as_of": "2024-07-09T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000002488",
+    "meeting_role": "CEO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "CEO seat changed: event dated 2024-06-27, public 2024-07-02 (after the weekly refresh of 2024-07-01)",
+  "trap": "departed_executive"
+}

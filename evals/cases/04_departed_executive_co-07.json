@@ -1,0 +1,27 @@
+{
+  "case_id": "04_departed_executive_co-07",
+  "expected": {
+    "expected_flags": [],
+    "notes": "Current COO: COO-23 (SYNTHETIC). Departed before the as-of time: COO-07 (SYNTHETIC). The dates come from a real Item 5.02 filing used only for its dates; the seat, role, and names are SYNTHETIC, and the filing does not describe this change.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ro_fcbac43ddabc6f73"
+    ]
+  },
+  "input": {
+    "account": "Co-07",
+    "as_of": "2024-07-08T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000078003",
+    "meeting_role": "COO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "COO seat changed: event dated 2024-06-27, public 2024-07-01 (after the weekly refresh of 2024-07-01)",
+  "trap": "departed_executive"
+}

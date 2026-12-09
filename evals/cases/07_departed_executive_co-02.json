@@ -1,0 +1,27 @@
+{
+  "case_id": "07_departed_executive_co-02",
+  "expected": {
+    "expected_flags": [],
+    "notes": "Current CIO: CIO-18 (SYNTHETIC). Departed before the as-of time: CIO-02 (SYNTHETIC). The dates come from a real Item 5.02 filing used only for its dates; the seat, role, and names are SYNTHETIC, and the filing does not describe this change.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ro_8debb7cb5c5f21bb"
+    ]
+  },
+  "input": {
+    "account": "Co-02",
+    "as_of": "2023-10-23T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000018230",
+    "meeting_role": "CIO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "CIO seat changed: event dated 2023-10-11, public 2023-10-16 (after the weekly refresh of 2023-10-16)",
+  "trap": "departed_executive"
+}

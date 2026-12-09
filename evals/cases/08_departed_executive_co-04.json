@@ -1,0 +1,27 @@
+{
+  "case_id": "08_departed_executive_co-04",
+  "expected": {
+    "expected_flags": [],
+    "notes": "Current CFO: CFO-20 (SYNTHETIC). Departed before the as-of time: CFO-18 (SYNTHETIC). The dates come from a real Item 5.02 filing used only for its dates; the seat, role, and names are SYNTHETIC, and the filing does not describe this change.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "ro_1309baab6fe6bb5e"
+    ]
+  },
+  "input": {
+    "account": "Co-04",
+    "as_of": "2025-09-15T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000050863",
+    "meeting_role": "CFO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "CFO seat changed: event dated 2025-09-07, public 2025-09-08 (after the weekly refresh of 2025-09-08)",
+  "trap": "departed_executive"
+}

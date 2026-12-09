@@ -7,37 +7,39 @@
 
 **Inputs.** account (pseudonym and SEC CIK when resolved); meeting time (the as-of time; every fact must have been public by then); the executive's role (CEO, CFO, CIO, COO, or another title); the seller's persona (AE, SE, or CRO); coverage record for the account (badge, missing slots), when one exists; deal facts for an open opportunity, when one exists.
 
-**Output contract.** `schemas/brief.schema.json`, sections headline, leadership, recent_filings, financials, risks, questions. Every claim cites at least one fact id from the as-of store. Every number and every named person matches the cited fact. Caveats are sentences of their own, never folded into a claim.
+**Output contract.** `schemas/brief.schema.json`, sections headline, leadership, recent_filings, financials, risks, questions. Every claim cites at least one fact id from the as-of store. Every number, date, and named person in the text matches a cited fact. Caveats are sentences of their own, never folded into a claim.
 
 | id | acceptance criterion | check | metric | threshold | flag |
 |---|---|---|---|---|---|
 | D1 | Citation present | deterministic | pass^5 | 1.00 | blocking |
 | D2 | Cited fact exists | deterministic | pass^5 | 1.00 | blocking |
 | D3 | Known at or before the as-of time | deterministic | pass^5 | 1.00 | blocking |
-| D4 | Numbers and names match | deterministic | pass^5 | 1.00 | blocking |
+| D4 | Numbers and names in the text match cited facts | deterministic | pass^5 | 1.00 | blocking |
 | D5 | Required caveats present | deterministic | pass^5 | 1.00 | blocking |
 | D6 | Not superseded at the as-of time | deterministic | pass^5 | 1.00 | blocking |
 | A1 | Length budget (at most 10 sentences and 170 words) | deterministic | pass rate | 0.90 | advisory |
 | A2 | Deal-risk flags surfaced (deal_risk cases) | deterministic | pass rate | 0.80 | advisory |
 | H1 | Deployment lead read-through of five briefs | human | PENDING HUMAN LABELS | n/a | advisory |
-| judges | from `data/imports/accepted_judges.json`, ACCEPTED only, kappa CI low at least 0.60 | judge | pass rate | n/a | advisory |
+| judges | from two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json; until then the FIXTURE file data/imports/fixtures/FIXTURE_accepted_judges.json; ACCEPTED only, kappa CI low at least 0.60 | judge | pass rate | n/a | advisory |
 
 **Reliability.** k = 5. pass^k is the share of cases that pass in all k reruns. A check that passes 80% of runs passes all five reruns about a third of the time (0.8^5 = 0.33).
 
 **Eval set.** evals-v0.1 (`evals/cases`, regressions in `evals/regressions`, taxonomy `docs/TRAP_TAXONOMY.md`).
 
-**Versions.** v1 (baseline: known_at context, plain style, model claude-opus-5-5); v2 (planted regression: event_date context, fluent style, model claude-sonnet-5-5).
+**Versions.** v1 (baseline: known_at context, plain style, model claude-opus-5-5); v2 (planted regression: one bug, the roster is keyed on event date: roster_event_date context, fluent style, model claude-opus-5-5).
 
 **Known limits for deployers.**
 - Public US filers only; private accounts get the thin-coverage caveat and little else.
-- Leadership names are SYNTHETIC personas in this repository; a deployment reads a real roster.
+- Leadership names, roles, and successions are SYNTHETIC labels (for example "CFO-08 (SYNTHETIC)"); a deployment reads a real roster.
+- D4 reads dollar amounts, percentages, dates, and roster names from the text; it does not parse every number in free text.
 - Recent filings cover Form 8-K items only, not press releases or news.
 - Figures are fiscal-year totals from XBRL; segment and quarterly detail is out of scope.
 - The reference workflow is a template, not a model; LLM results are pending a run.
+- This demo gate always compares v1 (baseline) with v2 (candidate); a pull request in another repository would compare base with head.
 
-**Owner.** builder: workflow builder (role); applied_ai: applied AI reviewer (role); deployment_lead: deployment lead (role). **Sign-off.** spec by builder and applied_ai; eval by applied_ai; gate by builder and applied_ai; handoff by deployment_lead; monitor by deployment_lead and builder.
+**Owner.** author: workflow author (role); eval_reviewer: evaluation reviewer (role); deployment_lead: deployment lead (role). **Sign-off.** spec by author and eval_reviewer (not signed); eval by eval_reviewer (not signed); gate by author and eval_reviewer (not signed); handoff by deployment_lead (not reached); monitor by deployment_lead and author (not reached).
 
-**Rollback.** If the weekly line shows a blocking-check pass rate below 1.0, or the wrong-fact plus stale dismissal rate doubles week over week, the deployment lead pins the previous version and files the dismissed briefs into evals/regressions/. The builder ships a fix only through this gate.
+**Rollback.** If the weekly line shows a blocking-check pass rate below 1.0, or the wrong-fact plus stale dismissal rate doubles week over week, the deployment lead pins the previous version and files the dismissed briefs into evals/regressions/. The author ships a fix only through this gate.
 
 **Monitoring.** Blocking-check pass rate on live briefs, weekly; Uncorrected-use rate (accepted without edits, divided by shown); Dismissal rate and top dismissal reason; Regression-queue size and repeat-error rate.
 

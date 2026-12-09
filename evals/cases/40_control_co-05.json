@@ -1,0 +1,25 @@
+{
+  "case_id": "40_control_co-05",
+  "expected": {
+    "expected_flags": [],
+    "notes": "A plain brief; listed so failures outside the traps stay visible.",
+    "required_disclosures": [],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "Co-05",
+    "as_of": "2024-08-27T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000066740",
+    "meeting_role": "CIO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "No designed trap",
+  "trap": "control"
+}

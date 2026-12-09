@@ -1,0 +1,50 @@
+{
+  "case_id": "37_deal_risk_backcast_fixture-deal-d",
+  "expected": {
+    "expected_flags": [
+      "no_decision"
+    ],
+    "notes": "Flags must come only from facts known at the as-of time.",
+    "required_disclosures": [
+      "persona_not_on_record"
+    ],
+    "trap_fact_ids": [
+      "FIXTURE-deal-04-ev-1"
+    ]
+  },
+  "input": {
+    "account": "backcast:FIXTURE-Deal-D",
+    "as_of": "2025-02-04T15:00:00Z",
+    "case_facts": [
+      {
+        "attribute_or_event": "8-K Item 5.02: Departure of Directors or Certain Officers; Election of Directors; Appointment of Certain Officers; Compensatory Arrangements of Certain Officers",
+        "fact_id": "FIXTURE-deal-04-ev-1",
+        "kind": "sec_8k_item",
+        "known_at": "2025-02-07T21:15:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/sec_8k_item/FIXTURE-deal-04-ev-1",
+        "value": "report date 2025-02-03"
+      },
+      {
+        "attribute_or_event": "mutual_action_plan_present",
+        "fact_id": "FIXTURE-deal-04-sg-1",
+        "kind": "crm_signal",
+        "known_at": "2025-01-27T15:00:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/signals/FIXTURE-deal-04-sg-1",
+        "value": false
+      }
+    ],
+    "coverage": null,
+    "entity_id": null,
+    "meeting_role": "CFO",
+    "user_persona": "AE"
+  },
+  "labels": "known by construction from a FIXTURE stand-in, not hand-annotated; the expected flags are the DRAFT v0.1 rules applied to invented facts, so passing them shows the rules are wired, not that they are right",
+  "source": "FIXTURE:backcast",
+  "synthetic_parts": [
+    "deal signals",
+    "8-K item facts",
+    "close-date history"
+  ],
+  "title": "Deal-risk case backcast:FIXTURE-deal-04",
+  "trap": "deal_risk"
+}

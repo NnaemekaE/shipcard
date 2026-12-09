@@ -1,0 +1,64 @@
+{
+  "case_id": "36_deal_risk_backcast_fixture-deal-c",
+  "expected": {
+    "expected_flags": [
+      "timing_slip"
+    ],
+    "notes": "Flags must come only from facts known at the as-of time.",
+    "required_disclosures": [
+      "persona_not_on_record"
+    ],
+    "trap_fact_ids": []
+  },
+  "input": {
+    "account": "backcast:FIXTURE-Deal-C",
+    "as_of": "2025-04-15T15:00:00Z",
+    "case_facts": [
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "FIXTURE-deal-03-sh-1#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2025-02-14T15:00:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/stage_history/FIXTURE-deal-03-sh-1",
+        "value": "2025-03-31"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "FIXTURE-deal-03-sh-2#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2025-03-16T15:00:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/stage_history/FIXTURE-deal-03-sh-2",
+        "value": "2025-04-30"
+      },
+      {
+        "attribute_or_event": "OpportunityHistory.CloseDate",
+        "fact_id": "FIXTURE-deal-03-sh-3#CloseDate",
+        "kind": "crm_opportunity_history",
+        "known_at": "2025-04-10T15:00:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/stage_history/FIXTURE-deal-03-sh-3",
+        "value": "2025-06-30"
+      },
+      {
+        "attribute_or_event": "mutual_action_plan_present",
+        "fact_id": "FIXTURE-deal-03-sg-1",
+        "kind": "crm_signal",
+        "known_at": "2025-03-06T15:00:00Z",
+        "source_url": "synthetic://shipcard/FIXTURE/signals/FIXTURE-deal-03-sg-1",
+        "value": true
+      }
+    ],
+    "coverage": null,
+    "entity_id": null,
+    "meeting_role": "CFO",
+    "user_persona": "CRO"
+  },
+  "labels": "known by construction from a FIXTURE stand-in, not hand-annotated; the expected flags are the DRAFT v0.1 rules applied to invented facts, so passing them shows the rules are wired, not that they are right",
+  "source": "FIXTURE:backcast",
+  "synthetic_parts": [
+    "deal signals",
+    "8-K item facts",
+    "close-date history"
+  ],
+  "title": "Deal-risk case backcast:FIXTURE-deal-03",
+  "trap": "deal_risk"
+}

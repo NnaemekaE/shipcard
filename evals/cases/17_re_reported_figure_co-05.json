@@ -1,0 +1,27 @@
+{
+  "case_id": "17_re_reported_figure_co-05",
+  "expected": {
+    "expected_flags": [],
+    "notes": "The year-over-year line must use the re-reported value 24,610,000,000, not the first-reported 32,681,000,000.",
+    "required_disclosures": [],
+    "trap_fact_ids": [
+      "fa_b03bdc7c53d80876"
+    ]
+  },
+  "input": {
+    "account": "Co-05",
+    "as_of": "2025-02-19T15:00:00Z",
+    "case_facts": [],
+    "coverage": null,
+    "entity_id": "cik:0000066740",
+    "meeting_role": "CFO",
+    "user_persona": "SE"
+  },
+  "labels": "known by construction, not hand-annotated",
+  "source": "fixture",
+  "synthetic_parts": [
+    "roster"
+  ],
+  "title": "Prior-year revenue (fiscal year ended 2023-12-31) re-reported (recast) in a filing public 2025-02-05: -24.7%",
+  "trap": "re_reported_figure"
+}

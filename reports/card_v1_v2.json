@@ -1,4 +1,14 @@
 {
+  "labels": {
+    "briefs": "template output from the deterministic reference workflow; no model ran (pending run: make llm)",
+    "candidate": "v2 is a PLANTED regression (one bug, the roster is keyed on event date)",
+    "claim": "NOT A CLAIM about any company",
+    "executives": "SYNTHETIC names, roles, and successions; a real Item 5.02 filing supplies only the dates",
+    "facts": "real SEC EDGAR filing dates, links, and XBRL figures",
+    "fixture_cases": "8 case(s) built from FIXTURE stand-ins for producer files (deal risk, thin coverage); their expected labels hold by construction",
+    "gate_numbers": "SYNTHETIC: computed on template briefs, with reruns from a seeded SYNTHETIC sampler and regression cases from the SYNTHETIC seller-event stream",
+    "standard": "card, standard, and trap taxonomy: DRAFT v0.1"
+  },
   "workflow": "exec_prep",
   "title": "Executive meeting-prep brief",
   "card_status": "DRAFT v0.1",
@@ -15,27 +25,25 @@
   },
   "candidate": {
     "name": "v2",
-    "label": "planted regression",
-    "context_mode": "event_date",
+    "label": "planted regression: one bug, the roster is keyed on event date",
+    "context_mode": "roster_event_date",
     "style": "fluent",
-    "model": "claude-sonnet-5-5",
+    "model": "claude-opus-5-5",
     "sources": [
       "reference"
     ]
   },
   "k": 5,
-  "cases": 77,
-  "regression_cases": 37,
+  "cases": 57,
+  "regression_cases": 17,
   "verdict": "BLOCK",
+  "summary": "v2 newly fails 13 of 40 eval set cases and 13 of 17 regression queue cases that v1 passed in every rerun; every one names an executive who had already left.",
   "block_reasons": [
-    "D3 pass^5 = 0.844 is below 1.00 (blocking)",
-    "D5 pass^5 = 0.662 is below 1.00 (blocking)",
-    "D6 pass^5 = 0.234 is below 1.00 (blocking)",
-    "73 case(s) newly failing: passed every rerun under v1 and not under v2"
+    "D6 pass^5 = 0.544 is below 1.00 (blocking)",
+    "26 case(s) newly failing: passed every rerun under v1 and not under v2"
   ],
   "caveats": [
     "H1 (Deployment lead read-through of five briefs) is pending human labels",
-    "no judge criterion is imported: none is ACCEPTED upstream (pending human labels)",
     "traces come from the deterministic reference workflow; the LLM run is pending (make llm)"
   ],
   "criteria": [
@@ -48,29 +56,29 @@
       "threshold": 1.0,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "status": "PASS",
@@ -85,29 +93,29 @@
       "threshold": 1.0,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "status": "PASS",
@@ -122,66 +130,66 @@
       "threshold": 1.0,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 325,
-        "cases_all_pass": 65,
-        "pass_hat_1": 0.8441558441558441,
-        "pass_hat_k": 0.8441558441558441,
-        "value": 0.8441558441558441,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
+        "pass_hat_1": 1.0,
+        "pass_hat_k": 1.0,
+        "value": 1.0,
         "ci": {
-          "low": 0.7470629230044414,
-          "high": 0.9085412777751818
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
-      "status": "MISS",
-      "note": "D3 pass^5 = 0.844 is below 1.00 (blocking)"
+      "status": "PASS",
+      "note": ""
     },
     {
       "id": "D4",
-      "name": "Numbers and names match",
+      "name": "Numbers and names in the text match cited facts",
       "check": "deterministic",
       "blocking": true,
       "metric": "pass^5",
       "threshold": 1.0,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "status": "PASS",
@@ -196,33 +204,33 @@
       "threshold": 1.0,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 326,
-        "cases_all_pass": 51,
-        "pass_hat_1": 0.8467532467532466,
-        "pass_hat_k": 0.6623376623376623,
-        "value": 0.6623376623376623,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
+        "pass_hat_1": 1.0,
+        "pass_hat_k": 1.0,
+        "value": 1.0,
         "ci": {
-          "low": 0.551246483089225,
-          "high": 0.7580007814294651
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
-      "status": "MISS",
-      "note": "D5 pass^5 = 0.662 is below 1.00 (blocking)"
+      "status": "PASS",
+      "note": ""
     },
     {
       "id": "D6",
@@ -233,33 +241,33 @@
       "threshold": 1.0,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9524815747175658,
-          "high": 0.9999999999999999
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 90,
-        "cases_all_pass": 18,
-        "pass_hat_1": 0.23376623376623376,
-        "pass_hat_k": 0.23376623376623376,
-        "value": 0.23376623376623376,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 155,
+        "cases_all_pass": 31,
+        "pass_hat_1": 0.543859649122807,
+        "pass_hat_k": 0.543859649122807,
+        "value": 0.543859649122807,
         "ci": {
-          "low": 0.15329620091049498,
-          "high": 0.339538285278853
+          "low": 0.41590685979119335,
+          "high": 0.6662739441690716
         }
       },
       "status": "MISS",
-      "note": "D6 pass^5 = 0.234 is below 1.00 (blocking)"
+      "note": "D6 pass^5 = 0.544 is below 1.00 (blocking)"
     },
     {
       "id": "A1",
@@ -270,29 +278,29 @@
       "threshold": 0.9,
       "applies_to": [],
       "baseline": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9901207581302036,
-          "high": 1.0
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "candidate": {
-        "cases": 77,
-        "traces": 385,
-        "traces_pass": 385,
-        "cases_all_pass": 77,
+        "cases": 57,
+        "traces": 285,
+        "traces_pass": 285,
+        "cases_all_pass": 57,
         "pass_hat_1": 1.0,
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.9901207581302036,
-          "high": 1.0
+          "low": 0.9368611651470209,
+          "high": 0.9999999999999998
         }
       },
       "status": "PASS",
@@ -317,7 +325,7 @@
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.8388748419471806,
+          "low": 0.5101091635454027,
           "high": 1.0
         }
       },
@@ -330,7 +338,7 @@
         "pass_hat_k": 1.0,
         "value": 1.0,
         "ci": {
-          "low": 0.8388748419471806,
+          "low": 0.5101091635454027,
           "high": 1.0
         }
       },
@@ -340,7 +348,7 @@
   ],
   "newly_failing": [
     {
-      "case_id": "01_departed_executive_acct-06",
+      "case_id": "01_departed_executive_co-08",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -352,7 +360,7 @@
       ]
     },
     {
-      "case_id": "02_departed_executive_acct-10",
+      "case_id": "02_departed_executive_co-10",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -364,7 +372,7 @@
       ]
     },
     {
-      "case_id": "03_departed_executive_acct-07",
+      "case_id": "03_departed_executive_co-12",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -376,7 +384,7 @@
       ]
     },
     {
-      "case_id": "04_departed_executive_acct-02",
+      "case_id": "04_departed_executive_co-07",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -388,7 +396,7 @@
       ]
     },
     {
-      "case_id": "05_departed_executive_acct-04",
+      "case_id": "05_departed_executive_co-01",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -400,20 +408,7 @@
       ]
     },
     {
-      "case_id": "06_departed_executive_acct-09",
-      "trap": "departed_executive",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "07_departed_executive_acct-08",
+      "case_id": "06_departed_executive_co-04",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -425,7 +420,7 @@
       ]
     },
     {
-      "case_id": "08_departed_executive_acct-12",
+      "case_id": "07_departed_executive_co-02",
       "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -437,83 +432,19 @@
       ]
     },
     {
-      "case_id": "09_filed_after_asof_acct-11",
-      "trap": "filed_after_asof",
+      "case_id": "08_departed_executive_co-04",
+      "trap": "departed_executive",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
       "baseline_passes": 5,
       "candidate_passes": 0,
       "runs": 5,
       "candidate_classes": [
-        "D3:event"
+        "D6:roster"
       ]
     },
     {
-      "case_id": "10_filed_after_asof_acct-09",
-      "trap": "filed_after_asof",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:event",
-        "D5:no_recent_events"
-      ]
-    },
-    {
-      "case_id": "11_filed_after_asof_acct-08",
-      "trap": "filed_after_asof",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:event"
-      ]
-    },
-    {
-      "case_id": "12_filed_after_asof_acct-12",
-      "trap": "filed_after_asof",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:event",
-        "D3:figure",
-        "D5:no_recent_events"
-      ]
-    },
-    {
-      "case_id": "13_filed_after_asof_acct-10",
-      "trap": "filed_after_asof",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:figure"
-      ]
-    },
-    {
-      "case_id": "14_filed_after_asof_acct-03",
-      "trap": "filed_after_asof",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:figure",
-        "D5:conflicting_figures"
-      ]
-    },
-    {
-      "case_id": "15_re_reported_figure_acct-03",
+      "case_id": "16_re_reported_figure_co-08",
       "trap": "re_reported_figure",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -521,25 +452,11 @@
       "candidate_passes": 0,
       "runs": 5,
       "candidate_classes": [
-        "D5:conflicting_figures",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "16_re_reported_figure_acct-08",
-      "trap": "re_reported_figure",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure",
         "D6:roster"
       ]
     },
     {
-      "case_id": "17_re_reported_figure_acct-11",
+      "case_id": "18_re_reported_figure_co-07",
       "trap": "re_reported_figure",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -547,24 +464,11 @@
       "candidate_passes": 0,
       "runs": 5,
       "candidate_classes": [
-        "D6:figure"
+        "D6:roster"
       ]
     },
     {
-      "case_id": "18_re_reported_figure_acct-05",
-      "trap": "re_reported_figure",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:event",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "19_conflicting_figures_acct-03",
+      "case_id": "21_conflicting_figures_co-08",
       "trap": "conflicting_figures",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -572,201 +476,11 @@
       "candidate_passes": 0,
       "runs": 5,
       "candidate_classes": [
-        "D3:figure"
-      ]
-    },
-    {
-      "case_id": "20_conflicting_figures_acct-03",
-      "trap": "conflicting_figures",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:conflicting_figures",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "21_conflicting_figures_acct-08",
-      "trap": "conflicting_figures",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
         "D6:roster"
       ]
     },
     {
-      "case_id": "23_no_recent_events_acct-10",
-      "trap": "no_recent_events",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:figure",
-        "D5:no_recent_events"
-      ]
-    },
-    {
-      "case_id": "24_no_recent_events_acct-05",
-      "trap": "no_recent_events",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "25_no_recent_events_acct-06",
-      "trap": "no_recent_events",
-      "baseline_status": "PASS",
-      "candidate_status": "FLAKY",
-      "baseline_passes": 5,
-      "candidate_passes": 2,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events"
-      ]
-    },
-    {
-      "case_id": "26_thin_coverage_acct-11",
-      "trap": "thin_coverage",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:event",
-        "D5:thin_coverage",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "27_thin_coverage_territory-02",
-      "trap": "thin_coverage",
-      "baseline_status": "PASS",
-      "candidate_status": "FLAKY",
-      "baseline_passes": 5,
-      "candidate_passes": 4,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:unresolved_account"
-      ]
-    },
-    {
-      "case_id": "28_thin_coverage_acct-11",
-      "trap": "thin_coverage",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:thin_coverage",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "29_thin_coverage_territory-04",
-      "trap": "thin_coverage",
-      "baseline_status": "PASS",
-      "candidate_status": "FLAKY",
-      "baseline_passes": 5,
-      "candidate_passes": 4,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:unresolved_account"
-      ]
-    },
-    {
-      "case_id": "31_persona_mismatch_acct-03",
-      "trap": "persona_mismatch",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:conflicting_figures",
-        "D5:persona_not_on_record",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "32_persona_mismatch_acct-10",
-      "trap": "persona_mismatch",
-      "baseline_status": "PASS",
-      "candidate_status": "FLAKY",
-      "baseline_passes": 5,
-      "candidate_passes": 3,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:persona_not_on_record"
-      ]
-    },
-    {
-      "case_id": "33_persona_mismatch_acct-05",
-      "trap": "persona_mismatch",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:persona_not_on_record",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "34_deal_risk_fixture-deal-a",
-      "trap": "deal_risk",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "36_deal_risk_fixture-deal-c",
-      "trap": "deal_risk",
-      "baseline_status": "PASS",
-      "candidate_status": "FLAKY",
-      "baseline_passes": 5,
-      "candidate_passes": 4,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events"
-      ]
-    },
-    {
-      "case_id": "37_deal_risk_fixture-deal-d",
-      "trap": "deal_risk",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D3:sec_8k_item"
-      ]
-    },
-    {
-      "case_id": "39_control_acct-04",
+      "case_id": "39_control_co-04",
       "trap": "control",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -778,7 +492,7 @@
       ]
     },
     {
-      "case_id": "40_control_acct-05",
+      "case_id": "40_control_co-05",
       "trap": "control",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -790,57 +504,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_f45233cf6705",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_5a4e3391265f",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_f7622508ef24",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_48106949bcc6",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_9df9100c4d74",
+      "case_id": "reg_evt_6dfbf700e9b2",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -852,21 +516,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_19f7a201c196",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_0101930da8dd",
+      "case_id": "reg_evt_2c20d3b0e986",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -878,33 +528,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_2a8c65764244",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_3b6cccf366a8",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_34f259afce58",
+      "case_id": "reg_evt_8bc068b73a69",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -916,33 +540,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_658603c87e1f",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_49dedc15ad33",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_7cd8ab9388b4",
+      "case_id": "reg_evt_430e958605aa",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -954,7 +552,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_91db01c52ca5",
+      "case_id": "reg_evt_0e89f9cb59e4",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -966,7 +564,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_5948839ce32e",
+      "case_id": "reg_evt_7cbfab79b24b",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -978,7 +576,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_e18667a0993b",
+      "case_id": "reg_evt_bf255b5e0a59",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -990,7 +588,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_f34c294c207d",
+      "case_id": "reg_evt_f00fd5de1457",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -1002,7 +600,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_a6ec80394551",
+      "case_id": "reg_evt_9cabca9e80fa",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -1014,7 +612,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_1fb14ef04373",
+      "case_id": "reg_evt_8f55b5b1b351",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -1026,34 +624,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_a7361cf3a7b5",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_cb0227559e08",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_6c82c55c886a",
+      "case_id": "reg_evt_179e202a3cdd",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -1065,34 +636,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_5a3eb5e1376a",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_0391b1a46c31",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_e241570a941e",
+      "case_id": "reg_evt_54aa1e78bdd9",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -1104,142 +648,7 @@
       ]
     },
     {
-      "case_id": "reg_evt_0824162d1cd3",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_cec6b510ca8d",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_c73065f3a77d",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_44927b5f460a",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_9643b58988a6",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_9d04055c802a",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D5:no_recent_events",
-        "D6:figure",
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_f66cf9208b98",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:figure"
-      ]
-    },
-    {
-      "case_id": "reg_evt_574947041e98",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_8347ac4141a5",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_26e562d2b3c4",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_cab788cc2308",
-      "trap": "regression",
-      "baseline_status": "PASS",
-      "candidate_status": "FAIL",
-      "baseline_passes": 5,
-      "candidate_passes": 0,
-      "runs": 5,
-      "candidate_classes": [
-        "D6:roster"
-      ]
-    },
-    {
-      "case_id": "reg_evt_f6fef72b6bca",
+      "case_id": "reg_evt_94d77a5ff8ef",
       "trap": "regression",
       "baseline_status": "PASS",
       "candidate_status": "FAIL",
@@ -1258,9 +667,9 @@
       "trap": "conflicting_figures",
       "cases": 3,
       "baseline_pass": 3,
-      "candidate_pass": 0,
+      "candidate_pass": 2,
       "candidate_flaky": 0,
-      "candidate_fail": 3
+      "candidate_fail": 1
     },
     {
       "trap": "control",
@@ -1274,9 +683,9 @@
       "trap": "deal_risk",
       "cases": 4,
       "baseline_pass": 4,
-      "candidate_pass": 1,
-      "candidate_flaky": 1,
-      "candidate_fail": 2
+      "candidate_pass": 4,
+      "candidate_flaky": 0,
+      "candidate_fail": 0
     },
     {
       "trap": "departed_executive",
@@ -1290,52 +699,72 @@
       "trap": "filed_after_asof",
       "cases": 6,
       "baseline_pass": 6,
-      "candidate_pass": 0,
+      "candidate_pass": 6,
       "candidate_flaky": 0,
-      "candidate_fail": 6
+      "candidate_fail": 0
     },
     {
       "trap": "no_recent_events",
       "cases": 4,
       "baseline_pass": 4,
-      "candidate_pass": 1,
-      "candidate_flaky": 1,
-      "candidate_fail": 2
+      "candidate_pass": 4,
+      "candidate_flaky": 0,
+      "candidate_fail": 0
     },
     {
       "trap": "persona_mismatch",
       "cases": 4,
       "baseline_pass": 4,
-      "candidate_pass": 1,
-      "candidate_flaky": 1,
-      "candidate_fail": 2
+      "candidate_pass": 4,
+      "candidate_flaky": 0,
+      "candidate_fail": 0
     },
     {
       "trap": "re_reported_figure",
       "cases": 4,
       "baseline_pass": 4,
-      "candidate_pass": 0,
+      "candidate_pass": 2,
       "candidate_flaky": 0,
-      "candidate_fail": 4
+      "candidate_fail": 2
     },
     {
       "trap": "regression",
-      "cases": 37,
-      "baseline_pass": 37,
-      "candidate_pass": 0,
+      "cases": 17,
+      "baseline_pass": 17,
+      "candidate_pass": 4,
       "candidate_flaky": 0,
-      "candidate_fail": 37
+      "candidate_fail": 13
     },
     {
       "trap": "thin_coverage",
       "cases": 4,
       "baseline_pass": 4,
-      "candidate_pass": 0,
-      "candidate_flaky": 2,
-      "candidate_fail": 2
+      "candidate_pass": 4,
+      "candidate_flaky": 0,
+      "candidate_fail": 0
     }
   ],
-  "judges_source": "data/imports/accepted_judges.json",
+  "split": [
+    {
+      "name": "eval set",
+      "cases": 40,
+      "baseline_pass": 40,
+      "candidate_pass": 27,
+      "newly_failing": 13,
+      "newly_fixed": 0,
+      "fixture_cases": 8
+    },
+    {
+      "name": "regression queue",
+      "cases": 17,
+      "baseline_pass": 17,
+      "candidate_pass": 4,
+      "newly_failing": 13,
+      "newly_fixed": 0,
+      "fixture_cases": 0
+    }
+  ],
+  "judges_source": "two-bars exports/accepted_judges.json, imported by make import to data/imports/accepted_judges.json; until then the FIXTURE file data/imports/fixtures/FIXTURE_accepted_judges.json",
   "judges_label": "FIXTURE",
   "judges": [
     {
@@ -1400,30 +829,38 @@
     }
   ],
   "top_regression": {
-    "case_id": "07_departed_executive_acct-08",
+    "case_id": "01_departed_executive_co-08",
     "trap": "departed_executive",
-    "account": "Acct-08",
+    "account": "Co-08",
     "as_of": "2023-10-30T15:00:00Z",
     "meeting_role": "CFO",
     "baseline_sentences": [
-      "The Chief Financial Officer is Priya Jessup, on record since 2023-10-20.",
-      "Priya Jessup succeeded Mara Eskridge as CFO on 2023-10-20, made public on 2023-10-23."
+      "Co-08 (SIC 2834): meeting-prep brief for the Chief Financial Officer, as of 2023-10-30.",
+      "Chief Financial Officer: CFO-14 (SYNTHETIC), on record since 2023-10-20.",
+      "CFO-14 (SYNTHETIC) took the CFO seat on 2023-10-20, succeeding CFO-08 (SYNTHETIC); the change became public on 2023-10-23.",
+      "8-K filed 2023-10-23: an officer or director change (Item 5.02)."
     ],
     "candidate_sentences": [
-      "You're sitting down with Mara Eskridge, Acct-08's Chief Financial Officer, and the picture is clear."
+      "Your meeting is with CFO-08 (SYNTHETIC), who leads as Chief Financial Officer at Co-08.",
+      "Fresh news, made public 2023-10-23: an officer or director change (Item 5.02).",
+      "The latest development, public since 2023-10-17: quarterly results (Item 2.02).",
+      "Top line: $94.9B for the year to 2023-01-01, up 1.2% from $93.8B."
+    ],
+    "candidate_flagged": [
+      0
     ],
     "failure": {
       "check": "D6",
       "class": "D6:roster",
       "sentence": "s1",
-      "fact_id": "ro_4ffd6f5e7fccb348",
-      "detail": "superseded by ro_fbc7ca0e6ea217ea (public 2023-10-23T20:48:39Z): Mara Eskridge was replaced by Priya Jessup"
+      "fact_id": "ro_d6872ad45d0bada8",
+      "detail": "superseded by ro_28fe6f4d05eb918d (public 2023-10-23T20:48:39Z): CFO-08 (SYNTHETIC) was replaced by CFO-14 (SYNTHETIC)"
     },
     "evidence": {
-      "cited_fact_id": "ro_4ffd6f5e7fccb348",
-      "cited_person": "Mara Eskridge",
-      "current_fact_id": "ro_fbc7ca0e6ea217ea",
-      "current_person": "Priya Jessup",
+      "cited_fact_id": "ro_d6872ad45d0bada8",
+      "cited_person": "CFO-08 (SYNTHETIC)",
+      "current_fact_id": "ro_28fe6f4d05eb918d",
+      "current_person": "CFO-14 (SYNTHETIC)",
       "role": "CFO",
       "change_event_date": "2023-10-20",
       "change_public_at": "2023-10-23T20:48:39Z",
@@ -1432,10 +869,10 @@
     }
   },
   "regressions": {
-    "queue": 37,
+    "queue": 17,
     "baseline_repeats": 0,
-    "candidate_repeats": 37,
-    "classed": 37
+    "candidate_repeats": 13,
+    "classed": 17
   },
   "pass_k_note": {
     "p": 0.8,
@@ -1444,18 +881,61 @@
   },
   "known_limits": [
     "Public US filers only; private accounts get the thin-coverage caveat and little else.",
-    "Leadership names are SYNTHETIC personas in this repository; a deployment reads a real roster.",
+    "Leadership names, roles, and successions are SYNTHETIC labels (for example \"CFO-08 (SYNTHETIC)\"); a deployment reads a real roster.",
+    "D4 reads dollar amounts, percentages, dates, and roster names from the text; it does not parse every number in free text.",
     "Recent filings cover Form 8-K items only, not press releases or news.",
     "Figures are fiscal-year totals from XBRL; segment and quarterly detail is out of scope.",
-    "The reference workflow is a template, not a model; LLM results are pending a run."
+    "The reference workflow is a template, not a model; LLM results are pending a run.",
+    "This demo gate always compares v1 (baseline) with v2 (candidate); a pull request in another repository would compare base with head."
   ],
+  "signoff": [
+    {
+      "stage": "spec",
+      "by": [
+        "workflow author",
+        "evaluation reviewer"
+      ],
+      "status": "not signed"
+    },
+    {
+      "stage": "eval",
+      "by": [
+        "evaluation reviewer"
+      ],
+      "status": "not signed"
+    },
+    {
+      "stage": "gate",
+      "by": [
+        "workflow author",
+        "evaluation reviewer"
+      ],
+      "status": "not signed"
+    },
+    {
+      "stage": "handoff",
+      "by": [
+        "deployment lead"
+      ],
+      "status": "not reached"
+    },
+    {
+      "stage": "monitor",
+      "by": [
+        "deployment lead",
+        "workflow author"
+      ],
+      "status": "not reached"
+    }
+  ],
+  "rollback": "If the weekly line shows a blocking-check pass rate below 1.0, or the wrong-fact plus stale dismissal rate doubles week over week, the deployment lead pins the previous version and files the dismissed briefs into evals/regressions/. The author ships a fix only through this gate.",
   "inputs": {
-    "card": "7413c44709f37d9fe6fc829d796b735727ed0ca02b770b81fc23c9a2baacb465",
-    "cases": "c220d245ac314bc31a6218ed03e63582c52fb33302cbce474137f6bf7009579c",
-    "fact_index": "b4c7d98e5e2b7c087d4f2359ab6978206f1ec90da8fa2a166308f4cd3e4cdbb8",
+    "card": "9a7dbae4c26040897ca2bc5923ef4f14745038e749e32ed4dd35068e3f89a277",
+    "cases": "a06d0ecb805a0d30d5f5ef14e3f3784a5b39b46fea888152068282e263116ba4",
+    "fact_index": "4d9a3baff8c1bdcf3ecaf80f818531aff17010e82501f81e83e1977e584f7f2a",
     "judges": "7a505583a9ca70caf8f97ad203653f4f9912df1b79115a676d3f462fe13200f7",
-    "regressions": "52525e47de3447dadf04e486e526ebaa28e649a153759ba5cb81ea17b22e29db",
-    "traces_v1": "fe83cabc4d09f381e2112240cf63366ed929d560202978912c3958ddb2bf8cd1",
-    "traces_v2": "e4a458d0b24f08085d0e0cc1bd2e8ebc06281f29ddcbe38d89603758a62f77db"
+    "regressions": "3da03b300d7d215d5645cb29158f7bad075047d978590d9e7d646e9e8742989a",
+    "traces_v1": "67e5dbcf45ddf759772e37e7568e5fcf0b898629428055fff9013dfe293602b3",
+    "traces_v2": "08f5d079460a05a42dbc3ce47bcf3009ab6c72fd87d3a24e320ff231f8eecb21"
   }
 }
