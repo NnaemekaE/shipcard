@@ -1,0 +1,25 @@
+[package]
+name = "shipcard-gate"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Release gate for one GTM agent workflow: deterministic checks, pass^k, Wilson intervals, verdict, and the release card."
+publish = false
+
+[lib]
+name = "shipcard_gate"
+path = "src/lib.rs"
+
+[[bin]]
+name = "shipcard-gate"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+serde_yaml_ng = "0.10.0"
+sha2 = "0.10.9"
+
+[profile.release]
+debug = false
