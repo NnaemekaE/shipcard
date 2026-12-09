@@ -16,6 +16,8 @@ pub struct FactIndex {
     by_id: HashMap<String, usize>,
     by_supersede: HashMap<String, Vec<usize>>,
     by_conflict: HashMap<String, Vec<usize>>,
+    /// Every person a roster row names for an entity (holders and predecessors), sorted.
+    names: HashMap<String, Vec<String>>,
 }
 
 impl FactIndex {
@@ -24,7 +26,13 @@ impl FactIndex {
         let mut by_id = HashMap::new();
         let mut by_supersede: HashMap<String, Vec<usize>> = HashMap::new();
         let mut by_conflict: HashMap<String, Vec<usize>> = HashMap::new();
+        let mut names: HashMap<String, Vec<String>> = HashMap::new();
         for (i, f) in facts.iter().enumerate() {
+            if f.kind == "roster" {
+                let list = names.entry(f.entity_id.clone()).or_default();
+                list.extend(f.person.iter().cloned());
+                list.extend(f.predecessor.iter().cloned());
+            }
             known.push(parse_z(&f.known_at).map_err(|e| format!("{}: {e}", f.fact_id))?);
             if by_id.insert(f.fact_id.clone(), i).is_some() {
                 return Err(format!("duplicate fact id {}", f.fact_id));
@@ -37,12 +45,17 @@ impl FactIndex {
                 by_conflict.entry(k.clone()).or_default().push(i);
             }
         }
+        for list in names.values_mut() {
+            list.sort();
+            list.dedup();
+        }
         Ok(Self {
             facts,
             known,
             by_id,
             by_supersede,
             by_conflict,
+            names,
         })
     }
 
@@ -72,6 +85,11 @@ impl FactIndex {
 
     pub fn get(&self, id: &str) -> Option<&Fact> {
         self.by_id.get(id).map(|&i| &self.facts[i])
+    }
+
+    /// Every person named by a roster row of `entity_id`, holders and predecessors alike.
+    pub fn roster_names(&self, entity_id: &str) -> &[String] {
+        self.names.get(entity_id).map(Vec::as_slice).unwrap_or(&[])
     }
 
     pub fn known_at(&self, id: &str) -> Option<i64> {
@@ -171,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    fn restatement_supersedes_only_once_known() {
+    fn re_report_supersedes_only_once_known() {
         let idx = FactIndex::new(vec![
             fig("a", "k", "Rev", "2024-02-01T12:00:00Z", 100.0),
             fig("b", "k", "Rev", "2025-02-01T12:00:00Z", 90.0),

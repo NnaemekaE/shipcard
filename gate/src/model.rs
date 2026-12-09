@@ -91,6 +91,9 @@ pub struct Case {
     pub trap: String,
     #[serde(default)]
     pub title: String,
+    /// Where the case came from, for example `fixture` or `FIXTURE:backcast`.
+    #[serde(default)]
+    pub source: String,
     pub input: CaseInput,
     pub expected: Expected,
     #[serde(default)]
@@ -258,6 +261,9 @@ pub struct Owner {
 pub struct Signoff {
     pub stage: String,
     pub by: Vec<String>,
+    /// Where the stage stands, for example `not signed` or `not reached`.
+    #[serde(default)]
+    pub status: Option<String>,
 }
 
 /// The Workflow Card (`workflows/<name>/card.yaml`).

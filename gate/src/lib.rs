@@ -12,6 +12,7 @@ pub mod io;
 pub mod model;
 pub mod passk;
 pub mod render;
+pub mod text;
 pub mod time;
 pub mod verdict;
 pub mod wilson;

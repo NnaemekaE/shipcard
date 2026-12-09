@@ -2,12 +2,12 @@
 //!
 //! | id | check |
 //! |---|---|
-//! | D1 | every claim and risk sentence cites at least one fact; so does any sentence with numbers or people |
+//! | D1 | every claim and risk sentence cites at least one fact; so does any sentence of any kind whose text states a dollar amount, a percentage, a date other than the as-of date, or a roster name, or that declares numbers or people |
 //! | D2 | every cited fact exists and belongs to the case's entity or the case's deal facts; every number and person points at a fact the sentence cites |
-//! | D3 | every cited fact was known at or before the as-of time |
-//! | D4 | stated numbers equal the cited value within half the stated rounding step; derived percentages recompute; named people hold the cited role in the cited row and appear in the text |
+//! | D3 | every cited fact was known at or before the as-of time; no date in the text is after the as-of date unless a cited deal fact holds it as its value (a planned close date) |
+//! | D4 | stated numbers equal the cited value within half the stated rounding step; derived percentages recompute; named people hold the cited role in the cited row; every dollar amount, percentage, and roster name in the text is declared, and every declared number and person appears in the text |
 //! | D5 | every caveat the case requires is present; a cited figure that conflicts with another concept's figure at the as-of time carries a conflicting-figures caveat |
-//! | D6 | no cited fact was superseded (restated, or a later seat change) at or before the as-of time |
+//! | D6 | no cited fact was superseded at or before the as-of time: a later seat change, or a figure re-reported by more than 0.5% (or by enough to change the stated number at its rounding) |
 //! | A1 | at most 10 sentences and 170 words |
 //! | A2 | every expected deal-risk flag is surfaced (deal-risk cases only) |
 
@@ -15,8 +15,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::index::FactIndex;
+use crate::index::{FactIndex, CONFLICT_REL};
 use crate::model::{Brief, Case, CaseFact, Criterion, Fact, Sentence, Trace};
+use crate::text;
 use crate::time::parse_z;
 
 /// Criteria this gate can compute. A card that asks for another deterministic id is an error.
@@ -234,20 +235,61 @@ fn run_checks(ctx: &mut Ctx<'_>, brief: &Brief) {
         check_citations(ctx, s);
         check_numbers(ctx, s);
         check_people(ctx, s);
+        check_text(ctx, s);
     }
     check_disclosures(ctx, brief);
 }
 
+/// Roster names of the case's entity that appear in the sentence text.
+fn names_in_text(ctx: &Ctx<'_>, s: &Sentence) -> Vec<String> {
+    let Some(entity) = ctx.case.input.entity_id.as_deref() else {
+        return Vec::new();
+    };
+    ctx.index
+        .roster_names(entity)
+        .iter()
+        .filter(|n| text::contains_name(&s.text, n))
+        .cloned()
+        .collect()
+}
+
+fn as_of_date<'a>(ctx: &Ctx<'a>) -> &'a str {
+    ctx.case.input.as_of.get(..10).unwrap_or("")
+}
+
+fn money_match(n: &crate::model::NumberRef, m: &text::Money) -> bool {
+    (n.value - m.value).abs() <= m.step.max(n.precision) / 2.0 + 1e-6
+}
+
+/// An unsigned percentage in the text matches the declared value's magnitude; a signed one
+/// (a sign, or "up"/"down") must match its sign too.
+fn pct_match(n: &crate::model::NumberRef, p: &text::Percent) -> bool {
+    let declared = if p.signed { n.value } else { n.value.abs() };
+    (declared - p.value).abs() <= p.step.max(n.precision) / 2.0 + 1e-9
+}
+
 fn check_citations(ctx: &mut Ctx<'_>, s: &Sentence) {
-    let needs =
-        s.kind == "claim" || s.kind == "risk" || !s.numbers.is_empty() || !s.people.is_empty();
-    if needs && s.citations.is_empty() {
+    let as_of_date = as_of_date(ctx).to_string();
+    let why = if s.kind == "claim" || s.kind == "risk" {
+        Some(format!("{} sentence", s.kind))
+    } else if !s.numbers.is_empty() || !s.people.is_empty() {
+        Some(format!("{} sentence declares numbers or people", s.kind))
+    } else if !text::money(&s.text).is_empty() || !text::percents(&s.text).is_empty() {
+        Some(format!("{} sentence states a number", s.kind))
+    } else if text::iso_dates(&s.text).iter().any(|d| *d != as_of_date) {
+        Some(format!("{} sentence states a date", s.kind))
+    } else if !names_in_text(ctx, s).is_empty() {
+        Some(format!("{} sentence names a person", s.kind))
+    } else {
+        None
+    };
+    if let (Some(why), true) = (why, s.citations.is_empty()) {
         ctx.fail(
             "D1",
             "D1:uncited",
             Some(s),
             None,
-            format!("{} sentence has no citation", s.kind),
+            format!("{why} and has no citation"),
         );
     }
     let entity = ctx.case.input.entity_id.clone();
@@ -303,10 +345,16 @@ fn check_citations(ctx: &mut Ctx<'_>, s: &Sentence) {
                     );
                 }
                 if let Some(g) = ctx.index.superseded_by(id, ctx.as_of) {
+                    if f.kind == "figure" && !material_re_report(s, id, f, g) {
+                        continue;
+                    }
                     let what = match (&f.person, &g.person) {
                         (Some(a), Some(b)) => format!("{a} was replaced by {b}"),
                         _ => match (f.value_num, g.value_num) {
-                            (Some(a), Some(b)) => format!("value {a} was restated as {b}"),
+                            (Some(a), Some(b)) => format!(
+                                "value {a} was re-reported as {b} ({:+.2}%)",
+                                (b - a) / a.abs().max(1.0) * 100.0
+                            ),
                             _ => "a newer row replaces it".into(),
                         },
                     };
@@ -323,6 +371,129 @@ fn check_citations(ctx: &mut Ctx<'_>, s: &Sentence) {
                 }
             }
         }
+    }
+}
+
+/// A superseded figure counts when the new value differs by more than [`CONFLICT_REL`], or
+/// when a number the sentence states from it would read differently at its own rounding.
+fn material_re_report(s: &Sentence, id: &str, f: &Fact, g: &Fact) -> bool {
+    let (Some(a), Some(b)) = (f.value_num, g.value_num) else {
+        return true;
+    };
+    if (b - a).abs() / a.abs().max(1.0) > CONFLICT_REL {
+        return true;
+    }
+    s.numbers
+        .iter()
+        .filter(|n| n.fact_id.as_deref() == Some(id))
+        .any(|n| (n.value - b).abs() > n.precision / 2.0 + 1e-9 * b.abs().max(1.0))
+}
+
+/// D3 and D4 on the words themselves: dates after the as-of date, and dollar amounts,
+/// percentages, and roster names that the sentence does not declare (or declares but does
+/// not say).
+fn check_text(ctx: &mut Ctx<'_>, s: &Sentence) {
+    let as_of_date = as_of_date(ctx).to_string();
+    for d in text::iso_dates(&s.text) {
+        if d <= as_of_date {
+            continue;
+        }
+        let held = s.citations.iter().any(|id| {
+            ctx.case
+                .input
+                .case_facts
+                .iter()
+                .any(|f| &f.fact_id == id && value_text(&f.value).contains(&d))
+        });
+        if !held {
+            ctx.fail(
+                "D3",
+                "D3:text_date",
+                Some(s),
+                None,
+                format!("the text states {d}, after the as-of date {as_of_date}"),
+            );
+        }
+    }
+    let usd: Vec<_> = s.numbers.iter().filter(|n| n.unit == "USD").collect();
+    let pct: Vec<_> = s.numbers.iter().filter(|n| n.unit == "percent").collect();
+    let money = text::money(&s.text);
+    let percents = text::percents(&s.text);
+    for m in &money {
+        if !usd.iter().any(|n| money_match(n, m)) {
+            ctx.fail(
+                "D4",
+                "D4:text",
+                Some(s),
+                None,
+                format!(
+                    "the text states {} with no matching number reference",
+                    m.raw
+                ),
+            );
+        }
+    }
+    for p in &percents {
+        if !pct.iter().any(|n| pct_match(n, p)) {
+            ctx.fail(
+                "D4",
+                "D4:text",
+                Some(s),
+                None,
+                format!(
+                    "the text states {} with no matching number reference",
+                    p.raw
+                ),
+            );
+        }
+    }
+    for n in &usd {
+        if !money.iter().any(|m| money_match(n, m)) {
+            ctx.fail(
+                "D4",
+                "D4:text",
+                Some(s),
+                n.fact_id.as_deref(),
+                format!("declares {} USD but the text does not state it", n.value),
+            );
+        }
+    }
+    for n in &pct {
+        if !percents.iter().any(|p| pct_match(n, p)) {
+            ctx.fail(
+                "D4",
+                "D4:text",
+                Some(s),
+                None,
+                format!("declares {}% but the text does not state it", n.value),
+            );
+        }
+    }
+    let predecessors: Vec<String> = s
+        .citations
+        .iter()
+        .filter_map(|id| ctx.index.get(id))
+        .filter(|f| f.kind == "roster")
+        .filter_map(|f| f.predecessor.clone())
+        .collect();
+    for name in names_in_text(ctx, s) {
+        let declared = s.people.iter().any(|p| p.name == name);
+        if !declared && !predecessors.contains(&name) {
+            ctx.fail(
+                "D4",
+                "D4:text",
+                Some(s),
+                None,
+                format!("the text names {name} with no person reference"),
+            );
+        }
+    }
+}
+
+fn value_text(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
     }
 }
 
@@ -570,7 +741,19 @@ mod tests {
             json!({"fact_id": "ro_new", "entity_id": "cik:1", "kind": "roster", "attribute": "roster:CFO",
                    "known_at": "2024-03-05T21:00:00Z", "event_time": "2024-03-01",
                    "supersede_key": "roster|cik:1|CFO", "role": "CFO", "person": "Ben New",
-                   "value_text": "Ben New", "source_url": "https://www.sec.gov/x"}),
+                   "predecessor": "Ada Old", "value_text": "Ben New", "source_url": "https://www.sec.gov/x"}),
+            json!({"fact_id": "fa_small_1", "entity_id": "cik:1", "kind": "figure", "attribute": "revenue",
+                   "known_at": "2024-02-01T12:00:00Z", "supersede_key": "s|Rev", "conflict_key": "s",
+                   "value_num": 51.412e9, "unit": "USD", "concept": "Rev"}),
+            json!({"fact_id": "fa_small_2", "entity_id": "cik:1", "kind": "figure", "attribute": "revenue",
+                   "known_at": "2024-03-01T12:00:00Z", "supersede_key": "s|Rev", "conflict_key": "s",
+                   "value_num": 51.411e9, "unit": "USD", "concept": "Rev"}),
+            json!({"fact_id": "fa_big_1", "entity_id": "cik:1", "kind": "figure", "attribute": "revenue",
+                   "known_at": "2024-02-01T12:00:00Z", "supersede_key": "b|Rev", "conflict_key": "b",
+                   "value_num": 34.2e9, "unit": "USD", "concept": "Rev"}),
+            json!({"fact_id": "fa_big_2", "entity_id": "cik:1", "kind": "figure", "attribute": "revenue",
+                   "known_at": "2024-03-01T12:00:00Z", "supersede_key": "b|Rev", "conflict_key": "b",
+                   "value_num": 26.2e9, "unit": "USD", "concept": "Rev"}),
             json!({"fact_id": "fa_a", "entity_id": "cik:1", "kind": "figure", "attribute": "revenue",
                    "known_at": "2024-02-01T12:00:00Z", "supersede_key": "k|Rev", "conflict_key": "k",
                    "value_num": 1.0e9, "unit": "USD", "concept": "Rev"}),
@@ -593,7 +776,7 @@ mod tests {
     fn case(required: &[&str]) -> Case {
         serde_json::from_value(json!({
             "case_id": "c1", "trap": "control",
-            "input": {"account": "Acct-01", "entity_id": "cik:1", "as_of": "2024-06-01T15:00:00Z",
+            "input": {"account": "Co-01", "entity_id": "cik:1", "as_of": "2024-06-01T15:00:00Z",
                       "meeting_role": "CFO", "user_persona": "AE", "case_facts": []},
             "expected": {"required_disclosures": required, "expected_flags": [], "trap_fact_ids": []}
         }))
@@ -603,7 +786,7 @@ mod tests {
     fn trace(sentences: serde_json::Value) -> Trace {
         serde_json::from_value(json!({
             "case_id": "c1", "version": "v9", "run": 0, "source": "reference",
-            "brief": {"case_id": "c1", "version": "v9", "run": 0, "account": "Acct-01",
+            "brief": {"case_id": "c1", "version": "v9", "run": 0, "account": "Co-01",
                       "as_of": "2024-06-01T15:00:00Z", "meeting_role": "CFO", "user_persona": "AE",
                       "sentences": sentences}
         }))
@@ -694,6 +877,92 @@ mod tests {
             .filter(|f| f.class == "D4:derived")
             .collect();
         assert_eq!(d4.len(), 1, "{:?}", r.failures);
+    }
+
+    #[test]
+    fn the_text_is_read_not_only_the_declared_fields() {
+        let got = classes(
+            json!([
+                {"id": "s1", "section": "questions", "kind": "question",
+                 "text": "Ask what changed since 2024-07-01."},
+                {"id": "s2", "section": "headline", "kind": "framing", "text": "Ben New runs finance."},
+                {"id": "s3", "section": "financials", "kind": "claim", "text": "Revenue was $1.5B.",
+                 "citations": ["fa_a"], "numbers": [{"value": 1.0e9, "unit": "USD", "precision": 1.0e8, "fact_id": "fa_a"}]}
+            ]),
+            &[],
+        );
+        for want in ["D1:uncited", "D3:text_date", "D4:text"] {
+            assert!(got.contains(&want.to_string()), "missing {want} in {got:?}");
+        }
+        let r = check_trace(
+            &case(&[]),
+            &trace(json!([{"id": "s3", "section": "financials", "kind": "claim", "text": "Revenue was $1.5B.",
+                "citations": ["fa_a"], "numbers": [{"value": 1.0e9, "unit": "USD", "precision": 1.0e8, "fact_id": "fa_a"}]}])),
+            &index(),
+            &criteria(),
+        )
+        .unwrap();
+        let texts: Vec<_> = r.failures.iter().filter(|f| f.class == "D4:text").collect();
+        assert_eq!(
+            texts.len(),
+            2,
+            "undeclared $1.5B and unstated 1e9: {:?}",
+            r.failures
+        );
+    }
+
+    #[test]
+    fn a_cited_predecessor_and_the_as_of_date_need_nothing_more() {
+        let got = classes(
+            json!([
+                {"id": "s1", "section": "headline", "kind": "framing", "text": "Brief as of 2024-06-01."},
+                {"id": "s2", "section": "leadership", "kind": "claim",
+                 "text": "Ben New took the CFO seat on 2024-03-01, succeeding Ada Old.",
+                 "citations": ["ro_new"], "people": [{"name": "Ben New", "role": "CFO", "fact_id": "ro_new"}]},
+                {"id": "s3", "section": "financials", "kind": "claim", "text": "Revenue was down 33.3% to $1.0B.",
+                 "citations": ["fa_a", "fa_b"],
+                 "numbers": [{"value": 1.0e9, "unit": "USD", "precision": 1.0e8, "fact_id": "fa_a"},
+                             {"value": -33.3, "unit": "percent", "precision": 0.1, "derived": "pct_change", "from_ids": ["fa_a", "fa_b"]}]},
+                {"id": "s4", "section": "financials", "kind": "disclosure", "disclosure_kind": "conflicting_figures",
+                 "text": "Filings disagree.", "citations": ["fa_a", "fa_b"]}
+            ]),
+            &[],
+        );
+        assert!(got.is_empty(), "{got:?}");
+    }
+
+    #[test]
+    fn a_planned_date_after_the_as_of_time_is_allowed_when_a_cited_fact_holds_it() {
+        let mut c = case(&[]);
+        c.input.entity_id = None;
+        c.input.case_facts = vec![serde_json::from_value(json!({
+            "fact_id": "d1", "kind": "crm_opportunity_history",
+            "attribute_or_event": "OpportunityHistory.CloseDate", "value": "2024-09-30",
+            "known_at": "2024-05-01T12:00:00Z"}))
+        .unwrap()];
+        let ok = json!([{"id": "s1", "section": "risks", "kind": "risk", "flag": "timing_slip",
+            "text": "Timing slip: CloseDate = 2024-09-30 (recorded 2024-05-01).", "citations": ["d1"]}]);
+        let r = check_trace(&c, &trace(ok), &index(), &criteria()).unwrap();
+        assert!(r.failures.is_empty(), "{:?}", r.failures);
+        let bad = json!([{"id": "s1", "section": "risks", "kind": "risk", "flag": "timing_slip",
+            "text": "Timing slip: the deal now closes 2024-10-31.", "citations": ["d1"]}]);
+        let r = check_trace(&c, &trace(bad), &index(), &criteria()).unwrap();
+        assert_eq!(
+            r.classes().into_iter().collect::<Vec<_>>(),
+            vec!["D3:text_date"]
+        );
+    }
+
+    #[test]
+    fn only_a_material_re_report_supersedes_a_figure() {
+        let small = json!([{"id": "s1", "section": "financials", "kind": "claim", "text": "Revenue was $51.4B.",
+            "citations": ["fa_small_1"],
+            "numbers": [{"value": 51.4e9, "unit": "USD", "precision": 1.0e8, "fact_id": "fa_small_1"}]}]);
+        assert!(classes(small, &[]).is_empty());
+        let big = json!([{"id": "s1", "section": "financials", "kind": "claim", "text": "Revenue was $34.2B.",
+            "citations": ["fa_big_1"],
+            "numbers": [{"value": 34.2e9, "unit": "USD", "precision": 1.0e8, "fact_id": "fa_big_1"}]}]);
+        assert_eq!(classes(big, &[]), vec!["D6:figure"]);
     }
 
     #[test]
