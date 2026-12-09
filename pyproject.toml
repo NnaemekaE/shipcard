@@ -1,0 +1,52 @@
+[project]
+name = "shipcard"
+version = "0.1.0"
+description = "A release card and gate for one GTM agent workflow, plus a loop that turns wrong-fact dismissals into test cases."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "anthropic>=1.0",
+    "asofkit",
+    "httpx>=0.27",
+    "jsonschema>=4.23",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
+]
+
+[tool.uv.sources]
+asofkit = { path = "vendor/asofkit" }
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["runner", "feedback"]
+
+[tool.pytest.ini_options]
+testpaths = ["vendor/asofkit/tests", "tests"]
+pythonpath = ["tests"]
+addopts = "--import-mode=importlib -q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "cache", "build", "vendor", "gate/target"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["asofkit", "runner", "feedback"]
+known-local-folder = ["repo_files"]
