@@ -126,8 +126,8 @@ pub fn markdown(card: &Card) -> String {
     }
     let _ = writeln!(
         s,
-        "| judges | from `{}`, ACCEPTED only, kappa CI low at least {:.2} | judge | pass rate | n/a | advisory |",
-        card.judges.source, card.judges.min_kappa_ci_low
+        "| judges | from {}; ACCEPTED only, kappa CI low at least {:.2} | judge | pass rate | n/a | advisory |",
+        one_line(&card.judges.source), card.judges.min_kappa_ci_low
     );
     let _ = writeln!(s);
     let _ = writeln!(
@@ -174,7 +174,14 @@ pub fn markdown(card: &Card) -> String {
     let signs: Vec<String> = card
         .signoff
         .iter()
-        .map(|g| format!("{} by {}", g.stage, g.by.join(" and ")))
+        .map(|g| {
+            format!(
+                "{} by {} ({})",
+                g.stage,
+                g.by.join(" and "),
+                g.status.as_deref().unwrap_or("not signed")
+            )
+        })
         .collect();
     let _ = writeln!(
         s,

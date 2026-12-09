@@ -3,7 +3,8 @@
 //! ```text
 //! shipcard-gate check --card C --index I --cases DIR|FILE.jsonl [--regressions DIR] --traces T --out O
 //! shipcard-gate gate  --card C --index I --cases DIR [--regressions DIR] --judges J
-//!                     --baseline T1 --candidate T2 --out-json J --out-md M --out-html H [--fail-on-block]
+//!                     --baseline T1 --candidate T2 --out-json J --out-md M --out-html H
+//!                     [--exclude FILE] [--fail-on-block]
 //! shipcard-gate card  --card C --out O [--check]
 //! shipcard-gate kappa --csv F --a COLUMN --b COLUMN
 //! ```
@@ -145,11 +146,26 @@ fn cmd_gate(args: &Args) -> Result<ExitCode, String> {
     let card = card::load(&card_path)?;
     let index_path = args.path("index")?;
     let index = FactIndex::load(&index_path)?;
-    let cases = cases_from(args)?;
+    let mut cases = cases_from(args)?;
     let bpath = args.path("baseline")?;
     let cpath = args.path("candidate")?;
-    let btraces: Vec<Trace> = read_jsonl(&bpath)?;
-    let ctraces: Vec<Trace> = read_jsonl(&cpath)?;
+    let mut btraces: Vec<Trace> = read_jsonl(&bpath)?;
+    let mut ctraces: Vec<Trace> = read_jsonl(&cpath)?;
+    // --exclude: case ids to leave out, one per line (the contamination probe's flagged list).
+    let mut excluded = 0usize;
+    if let Some(x) = args.opt_path("exclude") {
+        let text = std::fs::read_to_string(&x).map_err(|e| format!("read {}: {e}", x.display()))?;
+        let drop: BTreeSet<&str> = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
+        let before = cases.len();
+        cases.retain(|c| !drop.contains(c.case_id.as_str()));
+        excluded = before - cases.len();
+        btraces.retain(|t| !drop.contains(t.case_id.as_str()));
+        ctraces.retain(|t| !drop.contains(t.case_id.as_str()));
+    }
     let bname = version_of(&btraces, &bpath)?;
     let cname = version_of(&ctraces, &cpath)?;
     let judges_path = args.path("judges")?;
@@ -163,6 +179,9 @@ fn cmd_gate(args: &Args) -> Result<ExitCode, String> {
     inputs.insert(format!("traces_{bname}"), sha256_file(&bpath)?);
     inputs.insert(format!("traces_{cname}"), sha256_file(&cpath)?);
     inputs.insert("judges".to_string(), sha256_file(&judges_path)?);
+    if let Some(x) = args.opt_path("exclude") {
+        inputs.insert(format!("exclude ({excluded} cases)"), sha256_file(&x)?);
+    }
     let cases_path = args.path("cases")?;
     if cases_path.is_dir() {
         inputs.insert("cases".to_string(), sha256_dir(&cases_path, "json")?);
@@ -187,9 +206,18 @@ fn cmd_gate(args: &Args) -> Result<ExitCode, String> {
         inputs,
     })?;
     let json = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n";
-    write(&args.path("out-json")?, &json)?;
-    write(&args.path("out-md")?, &render::markdown(&report))?;
-    write(&args.path("out-html")?, &render::html(&report))?;
+    let json_path = args.path("out-json")?;
+    write(&json_path, &json)?;
+    let md_path = args.path("out-md")?;
+    write(
+        &md_path,
+        &render::markdown(&report, &links_for(&md_path, &json_path)),
+    )?;
+    let html_path = args.path("out-html")?;
+    write(
+        &html_path,
+        &render::html(&report, &links_for(&html_path, &json_path)),
+    )?;
     println!(
         "verdict {}: {} vs {}, {} cases, {} newly failing, {} newly fixed",
         report.verdict,
@@ -203,6 +231,29 @@ fn cmd_gate(args: &Args) -> Result<ExitCode, String> {
         return Ok(ExitCode::from(1));
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Relative links from a rendered card to the repository root and to the JSON card. Paths
+/// are taken relative to the working directory (the repository root under `make`).
+fn links_for(out: &Path, json: &Path) -> render::Links {
+    use std::path::Component;
+    let parts = |p: &Path| -> Vec<String> {
+        p.components()
+            .filter_map(|c| match c {
+                Component::Normal(x) => Some(x.to_string_lossy().into_owned()),
+                _ => None,
+            })
+            .collect()
+    };
+    let from = out.parent().map(parts).unwrap_or_default();
+    let to = parts(json);
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut json_href = "../".repeat(from.len() - common);
+    json_href.push_str(&to[common..].join("/"));
+    render::Links {
+        root: "../".repeat(from.len()),
+        json: json_href,
+    }
 }
 
 fn cmd_card(args: &Args) -> Result<ExitCode, String> {
@@ -269,14 +320,61 @@ fn cmd_kappa(args: &Args) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     match cohen_kappa(&pairs, KappaWeighting::Unweighted) {
-        Ok(k) => println!(
-            "Cohen's kappa ({}) = {k:.3} over {} pairs",
-            KappaWeighting::Unweighted.label(),
-            pairs.len()
-        ),
+        Ok(k) => {
+            let ci = match kappa_bootstrap_ci(&pairs, BOOTSTRAP_REPS, BOOTSTRAP_SEED) {
+                Some((lo, hi)) => format!(
+                    "95% bootstrap interval [{lo:.3}, {hi:.3}] ({BOOTSTRAP_REPS} resamples, seed {BOOTSTRAP_SEED})"
+                ),
+                None => "95% bootstrap interval undefined (too few resamples with variation)"
+                    .to_string(),
+            };
+            println!(
+                "Cohen's kappa ({}) = {k:.3} over {} pairs; {ci}",
+                KappaWeighting::Unweighted.label(),
+                pairs.len()
+            )
+        }
         Err(e) => println!("Cohen's kappa undefined over {} pairs: {e}", pairs.len()),
     }
     Ok(ExitCode::SUCCESS)
+}
+
+const BOOTSTRAP_REPS: usize = 2000;
+const BOOTSTRAP_SEED: u64 = 20261208;
+
+/// Percentile bootstrap over labeled pairs. A judge's agreement floor is checked against the
+/// lower bound, not the point estimate. Resamples where kappa is undefined (no variation) are
+/// skipped; fewer than half defined means no interval.
+fn kappa_bootstrap_ci(pairs: &[(f64, f64)], reps: usize, seed: u64) -> Option<(f64, f64)> {
+    let n = pairs.len();
+    if n < 2 {
+        return None;
+    }
+    let mut state = seed.max(1);
+    let mut next = move || {
+        // xorshift64: deterministic and dependency-free.
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let mut ks = Vec::with_capacity(reps);
+    let mut sample = Vec::with_capacity(n);
+    for _ in 0..reps {
+        sample.clear();
+        for _ in 0..n {
+            sample.push(pairs[(next() % n as u64) as usize]);
+        }
+        if let Ok(k) = cohen_kappa(&sample, KappaWeighting::Unweighted) {
+            ks.push(k);
+        }
+    }
+    if ks.len() * 2 < reps {
+        return None;
+    }
+    ks.sort_by(f64::total_cmp);
+    let at = |q: f64| ks[((ks.len() - 1) as f64 * q).round() as usize];
+    Some((at(0.025), at(0.975)))
 }
 
 fn main() -> ExitCode {
@@ -298,5 +396,25 @@ fn main() -> ExitCode {
             eprintln!("shipcard-gate: {e}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kappa_bootstrap_ci;
+
+    #[test]
+    fn bootstrap_interval_brackets_the_estimate_and_is_reproducible() {
+        let pairs: Vec<(f64, f64)> = (0..60)
+            .map(|i| {
+                let a = f64::from(i % 2);
+                let b = if i % 10 == 0 { 1.0 - a } else { a };
+                (a, b)
+            })
+            .collect();
+        let (lo, hi) = kappa_bootstrap_ci(&pairs, 500, 7).unwrap();
+        assert!(lo < 0.8 && 0.8 < hi && hi <= 1.0, "{lo} {hi}");
+        assert_eq!(kappa_bootstrap_ci(&pairs, 500, 7), Some((lo, hi)));
+        assert_eq!(kappa_bootstrap_ci(&[(1.0, 1.0)], 500, 7), None);
     }
 }

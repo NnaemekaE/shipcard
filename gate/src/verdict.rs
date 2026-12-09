@@ -2,9 +2,13 @@
 //!
 //! - BLOCK when a blocking criterion misses its threshold for the candidate, or when any case
 //!   that passed every rerun under the baseline no longer does (newly failing).
-//! - SHIP WITH CAVEATS when nothing blocks but an advisory criterion misses, a judge or human
-//!   check is pending, or the traces come only from the reference workflow.
-//! - SHIP otherwise.
+//! - SHIP WITH CAVEATS when nothing blocks but an advisory criterion misses, an imported judge
+//!   is pending or misses its bar, a human check is not yet PASS, or the traces come only from
+//!   the reference workflow.
+//! - SHIP otherwise. A card with no human check, no imported judge, and model traces that
+//!   pass every criterion ships clean.
+//!
+//! Intervals are over cases, not traces: k reruns of one case are not independent draws.
 //!
 //! Case status under a version, over the blocking criteria: PASS when all k reruns pass,
 //! FAIL when none do, FLAKY in between.
@@ -33,6 +37,7 @@ pub struct Metric {
     pub pass_hat_k: f64,
     /// The criterion's own metric (pass^k or pass rate).
     pub value: f64,
+    /// 95% Wilson interval with the case as the unit (n = `cases`).
     pub ci: Option<Interval>,
 }
 
@@ -107,8 +112,30 @@ pub struct TopRegression {
     pub meeting_role: String,
     pub baseline_sentences: Vec<String>,
     pub candidate_sentences: Vec<String>,
+    /// Indexes into `candidate_sentences` of the sentences the gate failed.
+    pub candidate_flagged: Vec<usize>,
     pub failure: Failure,
     pub evidence: Option<Evidence>,
+}
+
+/// Eval set and regression queue, counted apart.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SplitRow {
+    pub name: String,
+    pub cases: usize,
+    pub baseline_pass: usize,
+    pub candidate_pass: usize,
+    pub newly_failing: usize,
+    pub newly_fixed: usize,
+    /// Cases built from a FIXTURE stand-in for a producer file.
+    pub fixture_cases: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignoffRow {
+    pub stage: String,
+    pub by: Vec<String>,
+    pub status: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -139,6 +166,8 @@ pub struct PassKNote {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GateReport {
+    /// Honesty labels for every kind of content on the card.
+    pub labels: BTreeMap<String, String>,
     pub workflow: String,
     pub title: String,
     pub card_status: String,
@@ -149,6 +178,8 @@ pub struct GateReport {
     pub cases: usize,
     pub regression_cases: usize,
     pub verdict: String,
+    /// The verdict's reason in plain words, one sentence.
+    pub summary: String,
     pub block_reasons: Vec<String>,
     pub caveats: Vec<String>,
     pub criteria: Vec<CriterionRow>,
@@ -156,6 +187,7 @@ pub struct GateReport {
     pub newly_fixed: Vec<CaseDiff>,
     pub still_failing: Vec<CaseDiff>,
     pub per_trap: Vec<TrapRow>,
+    pub split: Vec<SplitRow>,
     pub judges_source: String,
     pub judges_label: Option<String>,
     pub judges: Vec<JudgeBadge>,
@@ -164,6 +196,8 @@ pub struct GateReport {
     pub regressions: RegressionSummary,
     pub pass_k_note: PassKNote,
     pub known_limits: Vec<String>,
+    pub signoff: Vec<SignoffRow>,
+    pub rollback: String,
     pub inputs: BTreeMap<String, String>,
 }
 
@@ -230,11 +264,13 @@ fn metric(vr: &VersionResults<'_>, c: &Criterion, k: usize) -> Result<Option<Met
     let cases_all_pass = counts.iter().filter(|(n, c)| n == c).count();
     let pass_hat_1 = suite_pass_hat_k(&counts, 1).unwrap_or(0.0);
     let pass_hat_k = suite_pass_hat_k(&counts, k).unwrap_or(0.0);
+    // The case is the unit: the pass rate's interval treats each case's share of passing
+    // reruns as one observation, so n is the number of cases, never the number of traces.
     let (value, ci) = match c.metric.as_deref() {
-        Some("pass_rate") => (
-            traces_pass as f64 / traces as f64,
-            wilson_counts(traces_pass as f64, traces as f64),
-        ),
+        Some("pass_rate") => {
+            let rate = traces_pass as f64 / traces as f64;
+            (rate, wilson_counts(rate * cases as f64, cases as f64))
+        }
         _ => (
             pass_hat_k,
             wilson_counts(cases_all_pass as f64, cases as f64),
@@ -354,28 +390,34 @@ fn top_regression(
     let cand_brief = trace_of(inp.candidate_traces)?;
     let base_brief = trace_of(inp.baseline_traces);
     let cited = failure.fact_id.clone();
-    let candidate_sentences = cand_brief
-        .sentences
+    // The excerpt: the first four sentences of each brief, plus any failing sentence of the
+    // candidate that falls later.
+    const EXCERPT: usize = 4;
+    let failing: BTreeSet<&str> = cand_run
+        .failures
         .iter()
-        .filter(|s| {
-            Some(&s.id) == failure.sentence.as_ref()
-                || cited.as_ref().is_some_and(|c| s.citations.contains(c))
-        })
-        .map(|s| s.text.clone())
+        .filter(|f| f.check.starts_with('D'))
+        .filter_map(|f| f.sentence.as_deref())
         .collect();
-    let base_section = cand_brief
-        .sentences
+    let mut picked: Vec<&crate::model::Sentence> =
+        cand_brief.sentences.iter().take(EXCERPT).collect();
+    for s in cand_brief.sentences.iter().skip(EXCERPT) {
+        if failing.contains(s.id.as_str()) {
+            picked.push(s);
+        }
+    }
+    let candidate_sentences = picked.iter().map(|s| s.text.clone()).collect();
+    let candidate_flagged = picked
         .iter()
-        .find(|s| Some(&s.id) == failure.sentence.as_ref())
-        .map(|s| s.section.clone());
+        .enumerate()
+        .filter(|(_, s)| failing.contains(s.id.as_str()))
+        .map(|(i, _)| i)
+        .collect();
     let baseline_sentences = base_brief
         .map(|b| {
             b.sentences
                 .iter()
-                .filter(|s| {
-                    s.kind != "framing"
-                        && (!s.people.is_empty() || Some(&s.section) == base_section.as_ref())
-                })
+                .take(EXCERPT)
                 .map(|s| s.text.clone())
                 .collect()
         })
@@ -404,6 +446,7 @@ fn top_regression(
         meeting_role: case.input.meeting_role.clone(),
         baseline_sentences,
         candidate_sentences,
+        candidate_flagged,
         failure,
         evidence,
     })
@@ -470,12 +513,23 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
                     .status
                     .clone()
                     .unwrap_or_else(|| "PENDING HUMAN LABELS".into());
-                caveats.push(format!(
-                    "{} ({}) is {}",
-                    c.id,
-                    c.name,
-                    status.to_lowercase()
-                ));
+                let row_status = match status.as_str() {
+                    "PASS" => "PASS",
+                    "MISS" => "MISS",
+                    _ => "PENDING",
+                };
+                match row_status {
+                    "PASS" => {}
+                    "MISS" if c.blocking => {
+                        block_reasons.push(format!("{} ({}) missed", c.id, c.name));
+                    }
+                    _ => caveats.push(format!(
+                        "{} ({}) is {}",
+                        c.id,
+                        c.name,
+                        status.to_lowercase()
+                    )),
+                }
                 human.push(CriterionRow {
                     id: c.id.clone(),
                     name: c.name.clone(),
@@ -486,7 +540,7 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
                     applies_to: c.applies_to.clone(),
                     baseline: None,
                     candidate: None,
-                    status: "PENDING".into(),
+                    status: row_status.into(),
                     note: format!(
                         "{status}; template {}",
                         c.template.clone().unwrap_or_default()
@@ -497,14 +551,20 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
         }
     }
 
+    // A judge that is not imported is not part of this gate; only an imported judge whose
+    // result is pending (or below its bar) is a caveat.
     let judges = judge_badges(card, inp.judges);
-    if judges.iter().any(|j| j.imported) {
-        caveats.push("imported judge criteria are advisory and pending run".into());
-    } else {
-        caveats.push(
-            "no judge criterion is imported: none is ACCEPTED upstream (pending human labels)"
-                .into(),
-        );
+    let pending: Vec<&str> = judges
+        .iter()
+        .filter(|j| j.imported && j.result != "PASS")
+        .map(|j| j.id.as_str())
+        .collect();
+    if !pending.is_empty() {
+        caveats.push(format!(
+            "imported judge criteria {} are advisory and {}",
+            pending.join(", "),
+            "pending a run"
+        ));
     }
 
     let mut newly_failing = Vec::new();
@@ -593,12 +653,13 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
 
     let baseline = version_info(card, inp.baseline_name, inp.baseline_traces);
     let candidate = version_info(card, inp.candidate_name, inp.candidate_traces);
-    if baseline
+    let sources: Vec<&String> = baseline
         .sources
         .iter()
         .chain(candidate.sources.iter())
-        .all(|s| s == "reference")
-    {
+        .collect();
+    let reference_only = !sources.is_empty() && sources.iter().all(|s| *s == "reference");
+    if reference_only {
         caveats.push(
             "traces come from the deterministic reference workflow; the LLM run is pending (make llm)"
                 .into(),
@@ -613,7 +674,39 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
     } else {
         SHIP
     };
+
+    let split = split_rows(inp, &newly_failing, &newly_fixed, &base, &cand, &blocking);
+    let summary = summary_line(
+        verdict,
+        inp,
+        &split,
+        &newly_failing,
+        &newly_fixed,
+        &block_reasons,
+        &caveats,
+    );
+    let labels = labels(card, inp, reference_only, &split);
+    let signoff = card
+        .signoff
+        .iter()
+        .map(|g| SignoffRow {
+            stage: g.stage.clone(),
+            by: g
+                .by
+                .iter()
+                .map(|r| {
+                    card.owner
+                        .iter()
+                        .find(|o| &o.role == r)
+                        .map(|o| o.who.trim_end_matches(" (role)").to_string())
+                        .unwrap_or_else(|| r.clone())
+                })
+                .collect(),
+            status: g.status.clone().unwrap_or_else(|| "not signed".into()),
+        })
+        .collect();
     Ok(GateReport {
+        labels,
         workflow: card.workflow.clone(),
         title: card.title.clone(),
         card_status: card.status.clone(),
@@ -624,6 +717,7 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
         cases: inp.cases.len(),
         regression_cases: reg.queue,
         verdict: verdict.to_string(),
+        summary,
         block_reasons,
         caveats,
         criteria,
@@ -631,6 +725,7 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
         newly_fixed,
         still_failing,
         per_trap: traps.into_values().collect(),
+        split,
         judges_source: card.judges.source.clone(),
         judges_label: inp.judges.label.clone(),
         judges,
@@ -643,8 +738,200 @@ pub fn decide(inp: &GateInputs<'_>) -> Result<GateReport, String> {
             value: 0.8f64.powi(i32::try_from(k).unwrap_or(5)),
         },
         known_limits: card.known_limits.clone(),
+        signoff,
+        rollback: card
+            .rollback
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
         inputs: inp.inputs.clone(),
     })
+}
+
+fn split_rows(
+    inp: &GateInputs<'_>,
+    newly_failing: &[CaseDiff],
+    newly_fixed: &[CaseDiff],
+    base: &VersionResults<'_>,
+    cand: &VersionResults<'_>,
+    blocking: &[String],
+) -> Vec<SplitRow> {
+    let mut rows = Vec::new();
+    for (name, regression) in [("eval set", false), ("regression queue", true)] {
+        let cases: Vec<&Case> = inp
+            .cases
+            .iter()
+            .filter(|c| c.origin.is_some() == regression)
+            .collect();
+        if cases.is_empty() {
+            continue;
+        }
+        let ids: BTreeSet<&str> = cases.iter().map(|c| c.case_id.as_str()).collect();
+        let passes = |vr: &VersionResults<'_>| {
+            cases
+                .iter()
+                .filter(|c| vr.status(&c.case_id, blocking).0 == "PASS")
+                .count()
+        };
+        rows.push(SplitRow {
+            name: name.into(),
+            cases: cases.len(),
+            baseline_pass: passes(base),
+            candidate_pass: passes(cand),
+            newly_failing: newly_failing
+                .iter()
+                .filter(|d| ids.contains(d.case_id.as_str()))
+                .count(),
+            newly_fixed: newly_fixed
+                .iter()
+                .filter(|d| ids.contains(d.case_id.as_str()))
+                .count(),
+            fixture_cases: cases
+                .iter()
+                .filter(|c| c.source.starts_with("FIXTURE"))
+                .count(),
+        });
+    }
+    rows
+}
+
+/// What a newly failing class means, in plain words.
+pub fn class_words(class: &str) -> &'static str {
+    match class {
+        "D1:uncited" => "states something with no source",
+        "D2:missing" | "D2:other_entity" | "D2:uncited_ref" | "D2:case" => {
+            "cites a fact that does not support it"
+        }
+        "D4:figure" | "D4:derived" => "states a number the source does not give",
+        "D4:roster" | "D4:text" => "states a name or number it did not declare",
+        "D6:roster" => "names an executive who had already left",
+        "D6:figure" => "quotes a figure a later filing re-reported",
+        c if c.starts_with("D3") => "uses a fact or date that was not yet public",
+        c if c.starts_with("D5") => "drops a required caveat",
+        _ => "fails a blocking check",
+    }
+}
+
+fn summary_line(
+    verdict: &str,
+    inp: &GateInputs<'_>,
+    split: &[SplitRow],
+    newly_failing: &[CaseDiff],
+    newly_fixed: &[CaseDiff],
+    block_reasons: &[String],
+    caveats: &[String],
+) -> String {
+    let (b, c) = (inp.baseline_name, inp.candidate_name);
+    if newly_failing.is_empty() {
+        let fixed = if newly_fixed.is_empty() {
+            String::new()
+        } else {
+            format!(" and newly passes {}", newly_fixed.len())
+        };
+        return match verdict {
+            BLOCK => format!(
+                "{c} breaks no case that {b} passed{fixed}, but a blocking bar is missed: {}.",
+                block_reasons.join("; ")
+            ),
+            SHIP_WITH_CAVEATS => format!(
+                "{c} breaks no case that {b} passed{fixed}; {} caveat(s) need a written acceptance.",
+                caveats.len()
+            ),
+            _ => format!("{c} breaks no case that {b} passed{fixed}, and every bar is met."),
+        };
+    }
+    let mut by_class: BTreeMap<&str, usize> = BTreeMap::new();
+    for d in newly_failing {
+        let mut words: BTreeSet<&str> =
+            d.candidate_classes.iter().map(|x| class_words(x)).collect();
+        if words.is_empty() {
+            words.insert("fails a blocking check in some reruns");
+        }
+        for w in words {
+            *by_class.entry(w).or_default() += 1;
+        }
+    }
+    let parts: Vec<String> = split
+        .iter()
+        .filter(|r| r.newly_failing > 0)
+        .map(|r| format!("{} of {} {} cases", r.newly_failing, r.cases, r.name))
+        .collect();
+    let why: Vec<String> = by_class
+        .iter()
+        .map(|(w, n)| {
+            if *n == newly_failing.len() {
+                format!("every one {w}")
+            } else {
+                format!("{n} {w}")
+            }
+        })
+        .collect();
+    format!(
+        "{c} newly fails {} that {b} passed in every rerun; {}.",
+        parts.join(" and "),
+        why.join("; ")
+    )
+}
+
+fn labels(
+    card: &Card,
+    inp: &GateInputs<'_>,
+    reference_only: bool,
+    split: &[SplitRow],
+) -> BTreeMap<String, String> {
+    let mut l = BTreeMap::new();
+    l.insert(
+        "briefs".into(),
+        if reference_only {
+            "template output from the deterministic reference workflow; no model ran (pending run: make llm)".into()
+        } else {
+            "model output, from the traces named in inputs".into()
+        },
+    );
+    l.insert(
+        "gate_numbers".into(),
+        if reference_only {
+            "SYNTHETIC: computed on template briefs, with reruns from a seeded SYNTHETIC sampler and regression cases from the SYNTHETIC seller-event stream".into()
+        } else {
+            "MEASURED on model traces".into()
+        },
+    );
+    l.insert(
+        "facts".into(),
+        "real SEC EDGAR filing dates, links, and XBRL figures".into(),
+    );
+    l.insert(
+        "executives".into(),
+        "SYNTHETIC names, roles, and successions; a real Item 5.02 filing supplies only the dates"
+            .into(),
+    );
+    let fixture: usize = split.iter().map(|r| r.fixture_cases).sum();
+    if fixture > 0 {
+        l.insert(
+            "fixture_cases".into(),
+            format!("{fixture} case(s) built from FIXTURE stand-ins for producer files (deal risk, thin coverage); their expected labels hold by construction"),
+        );
+    }
+    if let Some(v) = card.versions.get(inp.candidate_name) {
+        if v.label.to_lowercase().contains("planted") {
+            l.insert(
+                "candidate".into(),
+                format!(
+                    "{} is a PLANTED regression ({})",
+                    inp.candidate_name,
+                    v.label
+                        .split_once(':')
+                        .map_or(v.label.as_str(), |(_, rest)| rest.trim())
+                ),
+            );
+        }
+    }
+    l.insert(
+        "standard".into(),
+        format!("card, standard, and trap taxonomy: {}", card.status),
+    );
+    l.insert("claim".into(), "NOT A CLAIM about any company".into());
+    l
 }
 
 pub fn metric_label(c: &Criterion, k: usize) -> String {
@@ -680,8 +967,8 @@ versions:
   v1: {label: baseline, context_mode: known_at, style: plain}
   v2: {label: candidate, context_mode: known_at, style: plain}
 known_limits: [l]
-owner: [{role: builder, who: b}]
-signoff: [{stage: spec, by: [builder]}]
+owner: [{role: author, who: a}]
+signoff: [{stage: spec, by: [author]}]
 rollback: r
 monitoring: [m]
 generalization: g
@@ -751,16 +1038,121 @@ generalization: g
         assert!((d1.candidate.as_ref().unwrap().value - 0.5).abs() < 1e-12);
     }
 
-    #[test]
-    fn clean_candidate_ships_with_caveats_while_judges_are_pending() {
-        let all: Vec<TraceResult> = ["a", "b"]
+    fn all_pass() -> Vec<TraceResult> {
+        ["a", "b"]
             .iter()
             .flat_map(|c| (0..2).map(move |i| result(c, "v1", i, true)))
-            .collect();
-        let r = run(&all, &all);
+            .collect()
+    }
+
+    fn judge(status: &str, lo: Option<f64>) -> JudgeFile {
+        serde_json::from_value(json!({"criteria": [
+            {"id": "j1", "name": "judge one", "status": status, "kappa_ci_low": lo}]}))
+        .unwrap()
+    }
+
+    fn run_with(card: &str, judges: &JudgeFile, traces: &[Trace]) -> GateReport {
+        let card: Card = serde_yaml_ng::from_str(card).unwrap();
+        let cases = vec![case("a"), case("b")];
+        let index = FactIndex::new(vec![]).unwrap();
+        let all = all_pass();
+        decide(&GateInputs {
+            card: &card,
+            cases: &cases,
+            index: &index,
+            baseline_name: "v1",
+            candidate_name: "v2",
+            baseline_traces: traces,
+            candidate_traces: traces,
+            baseline: &all,
+            candidate: &all,
+            judges,
+            inputs: BTreeMap::new(),
+        })
+        .unwrap()
+    }
+
+    fn trace(source: &str) -> Trace {
+        serde_json::from_value(json!({"case_id": "a", "version": "v1", "run": 0, "source": source}))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_clean_candidate_with_nothing_pending_ships() {
+        let r = run(&all_pass(), &all_pass());
+        assert_eq!(r.verdict, SHIP, "{:?}", r.caveats);
+        assert!(r.block_reasons.is_empty() && r.caveats.is_empty());
+        assert!(r.summary.contains("every bar is met"), "{}", r.summary);
+    }
+
+    #[test]
+    fn a_judge_that_is_not_imported_is_no_caveat_but_an_imported_pending_one_is() {
+        let none = JudgeFile {
+            label: None,
+            criteria: vec![],
+        };
+        let llm = [trace("llm")];
+        assert_eq!(run_with(CARD, &none, &llm).verdict, SHIP);
+        let pending_upstream = judge("PENDING_LABELS", None);
+        assert_eq!(run_with(CARD, &pending_upstream, &llm).verdict, SHIP);
+        let imported = judge("ACCEPTED", Some(0.7));
+        let r = run_with(CARD, &imported, &llm);
         assert_eq!(r.verdict, SHIP_WITH_CAVEATS);
-        assert!(r.block_reasons.is_empty());
-        assert!(r.caveats.iter().any(|c| c.contains("no judge criterion")));
+        assert!(
+            r.caveats.iter().any(|c| c.contains("j1")),
+            "{:?}",
+            r.caveats
+        );
+    }
+
+    #[test]
+    fn a_human_check_is_a_caveat_only_until_it_passes() {
+        let none = JudgeFile {
+            label: None,
+            criteria: vec![],
+        };
+        let llm = [trace("llm")];
+        let pending = CARD.replace(
+            "judges: {source",
+            "  - {id: H1, name: h, check: human, blocking: false, status: PENDING HUMAN LABELS}\njudges: {source",
+        );
+        let r = run_with(&pending, &none, &llm);
+        assert_eq!(r.verdict, SHIP_WITH_CAVEATS);
+        assert!(
+            r.caveats.iter().any(|c| c.starts_with("H1")),
+            "{:?}",
+            r.caveats
+        );
+        let passed = pending.replace("PENDING HUMAN LABELS", "PASS");
+        assert_eq!(run_with(&passed, &none, &llm).verdict, SHIP);
+    }
+
+    #[test]
+    fn template_traces_are_a_caveat() {
+        let none = JudgeFile {
+            label: None,
+            criteria: vec![],
+        };
+        let r = run_with(CARD, &none, &[trace("reference")]);
+        assert_eq!(r.verdict, SHIP_WITH_CAVEATS);
+        assert!(r.labels["gate_numbers"].starts_with("SYNTHETIC"));
+    }
+
+    #[test]
+    fn pass_rate_interval_counts_cases_not_traces() {
+        let card: Card = serde_yaml_ng::from_str(CARD).unwrap();
+        let all = all_pass();
+        let vr = VersionResults::new(&all);
+        let m = metric(&vr, &card.acceptance_criteria[1], 2)
+            .unwrap()
+            .unwrap();
+        assert_eq!((m.cases, m.traces), (2, 4));
+        let by_cases = wilson_counts(2.0, 2.0).unwrap();
+        let ci = m.ci.unwrap();
+        assert!(
+            (ci.low - by_cases.low).abs() < 1e-12,
+            "{ci:?} vs {by_cases:?}"
+        );
     }
 
     #[test]
