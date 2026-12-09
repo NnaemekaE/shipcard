@@ -4,11 +4,11 @@ Written by `make results`. Do not edit by hand: README.md copies the block betwe
 
 <!-- provenance:start -->
 - Command: `make results`
-- Git SHA of the code: 3eded3eff1ad458a1b9f0625ca44d4561af86dde (the commit holding the code and every generated output; RESULTS.md itself is committed after it)
+- Git SHA of the code: cdfa37cf69bfdc46696fad5839697b9423fba416 (the commit holding the code and every generated output; RESULTS.md itself is committed after it)
 - Files differing from that commit when run, besides RESULTS.md and README.md: none
 - Model ids: none (reference workflow; the model run is pending)
 - Seeds: sampler 20261208 (k = 5); seller-event stream 20261208 (feedback/params.yaml)
-- Generated (UTC): 2026-12-09T07:01:35Z
+- Generated (UTC): 2026-12-09T07:03:36Z
 - Tools: python 3.12.8; uv 0.5.28 (ee2bdc21f 2025-02-04); rustc 1.100.1 (20ddd0171 2026-11-25); cargo 1.100.1 (3acc79c0c 2026-11-05); pandas 3.1.2; numpy 2.5.5; pyarrow 26.0.1; pydantic 2.14.4; shipcard-gate 0.1.0
 <!-- provenance:end -->
 
