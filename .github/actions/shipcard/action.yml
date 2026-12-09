@@ -1,0 +1,67 @@
+# Run the shipcard gate on a Workflow Card and report the verdict.
+# Offline: it reads the committed fixture and eval set, never a model or a remote dataset.
+name: shipcard gate
+description: >
+  Rebuild the fact index, cases, traces, and release card for a workflow, then report the
+  verdict (SHIP, SHIP WITH CAVEATS, or BLOCK) and the card as Markdown.
+
+inputs:
+  card:
+    description: Path to the Workflow Card YAML.
+    required: false
+    default: workflows/exec_prep/card.yaml
+  baseline:
+    description: Baseline version name (a key under `versions` in the card).
+    required: false
+    default: v1
+  candidate:
+    description: Candidate version name.
+    required: false
+    default: v2
+  fail-on-block:
+    description: Fail this step when the verdict is BLOCK ("true" or "false").
+    required: false
+    default: "true"
+
+outputs:
+  verdict:
+    description: SHIP, SHIP WITH CAVEATS, or BLOCK.
+    value: ${{ steps.verdict.outputs.verdict }}
+  card-md:
+    description: Path to the release card in Markdown (the pull-request comment body).
+    value: ${{ steps.verdict.outputs.card-md }}
+
+runs:
+  using: composite
+  steps:
+    - name: sync
+      shell: bash
+      run: make sync
+
+    - name: gate
+      shell: bash
+      env:
+        SHIPCARD_LLM_OFFLINE: "1"
+        CARD: ${{ inputs.card }}
+        BASELINE: ${{ inputs.baseline }}
+        CANDIDATE: ${{ inputs.candidate }}
+      run: make pipeline CARD="$CARD" BASELINE="$BASELINE" CANDIDATE="$CANDIDATE"
+
+    - name: verdict
+      id: verdict
+      shell: bash
+      env:
+        BASELINE: ${{ inputs.baseline }}
+        CANDIDATE: ${{ inputs.candidate }}
+        FAIL_ON_BLOCK: ${{ inputs.fail-on-block }}
+      run: |
+        report="reports/card_${BASELINE}_${CANDIDATE}"
+        verdict=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["verdict"])' "${report}.json")
+        echo "verdict=${verdict}" >> "$GITHUB_OUTPUT"
+        echo "card-md=${report}.md" >> "$GITHUB_OUTPUT"
+        cat "${report}.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "shipcard verdict: ${verdict}"
+        if [ "${FAIL_ON_BLOCK}" = "true" ] && [ "${verdict}" = "BLOCK" ]; then
+          echo "::error::shipcard verdict is BLOCK; see the release card in the job summary"
+          exit 1
+        fi

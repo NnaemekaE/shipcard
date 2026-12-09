@@ -1,0 +1,50 @@
+# Post the release card on pull requests that change a Workflow Card.
+# The workflow token writes the comment; on pull requests from forks it is read-only, so the
+# comment step fails there while the gate and the job summary still run.
+name: shipcard
+
+on:
+  pull_request:
+    paths:
+      - "workflows/*.yaml"
+      - "workflows/**/*.yaml"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: shipcard gate
+        id: shipcard
+        uses: ./.github/actions/shipcard
+        with:
+          card: workflows/exec_prep/card.yaml
+          baseline: v1
+          candidate: v2
+          fail-on-block: "false"
+
+      - name: post the release card
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          CARD_MD: ${{ steps.shipcard.outputs.card-md }}
+        run: |
+          gh pr comment "$PR" --body-file "$CARD_MD" --edit-last \
+            || gh pr comment "$PR" --body-file "$CARD_MD"
+
+      - name: fail on BLOCK
+        if: steps.shipcard.outputs.verdict == 'BLOCK'
+        run: |
+          echo "::error::shipcard verdict is BLOCK"
+          exit 1

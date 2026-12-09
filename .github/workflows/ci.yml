@@ -1,0 +1,58 @@
+# Offline CI: no secrets, no data downloads, no model calls. Package installs are the only
+# network use. The same commands run locally with `make ci`.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SHIPCARD_LLM_OFFLINE: "1"
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: sync
+        run: make sync
+
+      - name: lint
+        run: make lint
+
+      - name: format check
+        run: make format-check
+
+      - name: rust format check
+        run: make rust-fmt-check
+
+      - name: clippy
+        run: make clippy
+
+      - name: rust tests
+        run: make rust-test
+
+      - name: pipeline (fact index, cases, stream, traces, gate, card)
+        run: make pipeline
+
+      - name: python tests
+        run: make test
+
+      - name: README and RESULTS drift
+        run: make results-check
+
+      - name: committed outputs match the pipeline
+        run: git diff --exit-code -- evals site reports workflows/exec_prep/CARD.md

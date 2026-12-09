@@ -1,0 +1,330 @@
+"""Write RESULTS.md and the README results block (`make results`).
+
+Every number in RESULTS.md comes from files the pipeline just wrote: the fixture, the eval
+cases, the gate's JSON card, and the weekly line. The results block between the
+`results:start` and `results:end` markers is copied byte for byte into README.md; a test fails
+when the two drift. Provenance (git SHA, seeds, UTC timestamp, tool versions, the command) sits
+outside the block, in RESULTS.md only, so the block itself is reproducible.
+
+`--check` rebuilds the block from the current pipeline outputs and fails if RESULTS.md differs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import platform
+import re
+import subprocess
+import sys
+from importlib.metadata import version as pkg_version
+
+import pandas as pd
+
+from runner.cases import load_cases
+from runner.imports import status as import_status
+from runner.paths import FIXTURE, REPO, REPORTS
+from runner.run import load_regressions
+from runner.sampler import load_sampler_config
+from runner.store import SKIP_ITEMS, is_annual, load_fixture
+
+START = "<!-- results:start -->"
+END = "<!-- results:end -->"
+COMMAND = "make results"
+CARD_JSON = REPORTS / "card_v1_v2.json"
+WEEKLY_CSV = REPORTS / "weekly_SYNTHETIC.csv"
+REFRESH_HOUR_UTC = 12  # the planted weekly job runs Mondays at 12:00 UTC
+
+
+def _wilson(k: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    if n == 0:
+        return (0.0, 1.0)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def _pct(k: int, n: int) -> str:
+    lo, hi = _wilson(k, n)
+    return f"{k} of {n} ({100 * k / n:.1f}%, 95% Wilson {100 * lo:.1f} to {100 * hi:.1f})"
+
+
+def late_arrivals(ev: pd.DataFrame) -> dict:
+    """Real filings that became public after the weekly refresh covering their event date."""
+    ev = ev[~ev["item_code"].isin(SKIP_ITEMS)].drop_duplicates(["accession", "item_code"])
+    ed = pd.to_datetime(ev["event_time"]).dt.tz_localize("UTC").dt.normalize()
+    to_monday = (7 - ed.dt.day_of_week) % 7
+    to_monday = to_monday.where(to_monday != 0, 7)
+    run = ed + pd.to_timedelta(to_monday, unit="D") + pd.Timedelta(hours=REFRESH_HOUR_UTC)
+    late = ev["known_at"] > run
+    is_502 = ev["item_code"] == "5.02"
+    filings = ev.assign(late=late).groupby("accession")["late"].any()
+    return {
+        "items": int(len(ev)),
+        "items_late": int(late.sum()),
+        "f502": int(is_502.sum()),
+        "f502_late": int((late & is_502).sum()),
+        "filings": int(len(filings)),
+        "filings_late": int(filings.sum()),
+    }
+
+
+def restatements(facts: pd.DataFrame) -> dict:
+    fa = facts[(facts["attribute"] == "revenue") & is_annual(facts["days"])]
+    key = ["entity_id", "period_end", "concept"]
+    n = changed = 0
+    for _, g in fa.groupby(key, sort=True):
+        g = g.sort_values(["known_at", "row_id"])
+        n += 1
+        changed += int((g["value"] != g["value"].iloc[0]).any())
+    return {"series": n, "restated": changed}
+
+
+def _metric(m: dict | None) -> str:
+    if not m:
+        return "n/a"
+    ci = m.get("ci")
+    if ci:
+        return f"{m['value']:.3f} [{ci['low']:.2f}, {ci['high']:.2f}]"
+    return f"{m['value']:.3f}"
+
+
+def build_block() -> str:
+    fx = load_fixture()
+    prov = json.loads((FIXTURE / "PROVENANCE.json").read_text("utf-8"))
+    card = json.loads(CARD_JSON.read_text("utf-8"))
+    weekly = pd.read_csv(WEEKLY_CSV)
+    cases = load_cases()
+    regs = load_regressions()
+    la = late_arrivals(fx.events)
+    rs = restatements(fx.facts)
+    cfg = load_sampler_config()
+    lines: list[str] = [START, ""]
+    a = lines.append
+    a(
+        "MEASURED by `make results`. Provenance (git SHA, seeds, UTC timestamp, tool versions) "
+        "is in RESULTS.md. Labels: MEASURED (computed here), SYNTHETIC (computed on generated "
+        "data), pending (not run yet)."
+    )
+    a("")
+    a("**Fixture (real SEC EDGAR data, MEASURED).**")
+    a("")
+    kmin = min(fx.events["known_at"].min(), fx.facts["known_at"].min())
+    kmax = max(fx.events["known_at"].max(), fx.facts["known_at"].max())
+    a(
+        f"- {len(fx.universe)} public companies (pseudonymized as Acct-01 to Acct-12), "
+        f"{fx.events['accession'].nunique()} Form 8-K filings with {len(fx.events)} item rows, "
+        f"{len(fx.facts)} XBRL fact rows; public between {kmin.date()} and {kmax.date()}. "
+        f"Source: backcast tag {prov.get('tag')} at commit {str(prov.get('commit'))[:12]}."
+    )
+    a(
+        f"- Item 5.02 (officer change) items that became public after the weekly Monday "
+        f"{REFRESH_HOUR_UTC}:00 UTC refresh covering their event date (schedule: ASSUMPTION): "
+        f"{_pct(la['f502_late'], la['f502'])}. "
+        f"All 8-K items: {_pct(la['items_late'], la['items'])}. "
+        "An incremental job keyed on event date never sees these rows."
+    )
+    a(
+        f"- Fiscal-year revenue series (company, year, XBRL concept) re-reported later with a "
+        f"different value: {_pct(rs['restated'], rs['series'])}. A first-value-wins pipeline "
+        "quotes the stale number."
+    )
+    a("")
+    v_b, v_c = card["baseline"], card["candidate"]
+    a(
+        f"**Release gate: {v_c['name']} ({v_c['label']}) against {v_b['name']} "
+        f"({v_b['label']}). Verdict: {card['verdict']}.**"
+    )
+    a("")
+    traps = pd.Series([c["trap"] for c in cases]).value_counts().sort_index()
+    a(
+        f"Eval set: {len(cases)} cases ({', '.join(f'{t} {n}' for t, n in traps.items())}) plus "
+        f"{len(regs)} SYNTHETIC regression cases from the dismissal loop; k = {card['k']} reruns "
+        f"per case (reruns differ through the seeded SYNTHETIC sampler, seed {cfg.seed}). Traces "
+        "come from the deterministic reference workflow, not a model."
+    )
+    a("")
+    a(f"| criterion | flag | threshold | {v_b['name']} | {v_c['name']} | status |")
+    a("|---|---|---|---|---|---|")
+    for c in card["criteria"]:
+        thr = "n/a" if c["threshold"] is None else f"{c['threshold']:.2f}"
+        a(
+            f"| {c['id']} {c['name']} ({c['metric']}) | "
+            f"{'blocking' if c['blocking'] else 'advisory'} | {thr} | {_metric(c['baseline'])} | "
+            f"{_metric(c['candidate'])} | {c['status']} |"
+        )
+    for h in card["human"]:
+        a(
+            f"| {h['id']} {h['name']} | advisory | n/a | pending human labels | "
+            "pending human labels | PENDING |"
+        )
+    a("")
+    a(
+        "Values: pass^k (share of cases passing all k reruns) or pass rate, with 95% Wilson "
+        "intervals."
+    )
+    a("")
+    a(
+        f"- Newly failing under {v_c['name']}: {len(card['newly_failing'])} cases. Newly fixed: "
+        f"{len(card['newly_fixed'])}. Failing under both: {len(card['still_failing'])}."
+    )
+    per = ", ".join(f"{t['trap']} {t['candidate_pass']}/{t['cases']}" for t in card["per_trap"])
+    a(
+        f"- Cases passing every rerun under {v_c['name']}, by trap: {per}. "
+        f"{v_b['name']} passes {sum(t['baseline_pass'] for t in card['per_trap'])} of "
+        f"{card['cases']}."
+    )
+    tr = card.get("top_regression")
+    if tr and tr.get("evidence"):
+        e = tr["evidence"]
+        a(
+            f"- Top regression ({tr['case_id']}, planted): {v_c['name']} names "
+            f"{e['cited_person']} as {e['role']}; at the as-of time the seat had changed "
+            f"(dated {e['change_event_date']}, public {e['change_public_at'][:10]}). Names "
+            "SYNTHETIC; filing date and link real."
+        )
+    reg = card["regressions"]
+    a(
+        f"- Repeat errors on the {reg['queue']} regression cases (fails again in its original "
+        f"error class): {v_b['name']} {reg['baseline_repeats']} of {reg['classed']}, "
+        f"{v_c['name']} {reg['candidate_repeats']} of {reg['classed']}."
+    )
+    a(f"- Reliability arithmetic: 0.8^5 = {0.8**5:.5f}.")
+    a("")
+    a("**Dismissal loop and weekly line (SYNTHETIC seller events).**")
+    a("")
+    pre = weekly[weekly["version"] == "v0"]
+    post = weekly[weekly["version"] == "v1"]
+
+    def mean(df: pd.DataFrame, col: str) -> str:
+        return f"{df[col].mean():.3f}" if len(df) else "n/a"
+
+    a(
+        f"- {int(weekly['shown'].sum())} SYNTHETIC briefs over {len(weekly)} weeks: v0 in weeks "
+        f"{int(pre['week'].min())} to {int(pre['week'].max())}, v1 in weeks "
+        f"{int(post['week'].min())} to {int(post['week'].max())}."
+    )
+    a(
+        f"- Mean weekly check pass rate: v0 {mean(pre, 'check_pass_rate')}, v1 "
+        f"{mean(post, 'check_pass_rate')}. Uncorrected-use rate: v0 "
+        f"{mean(pre, 'uncorrected_use_rate')}, v1 {mean(post, 'uncorrected_use_rate')}. "
+        f"Dismissal rate: v0 {mean(pre, 'dismissal_rate')}, v1 {mean(post, 'dismissal_rate')}."
+    )
+    a(
+        f"- Regression cases exported (wrong fact or stale): {int(weekly['exported'].sum())}. "
+        f"Mean weekly repeat-error rate: v0 {mean(pre, 'repeat_error_rate')}, v1 "
+        f"{mean(post, 'repeat_error_rate')}. Weekly table: reports/weekly_SYNTHETIC.md."
+    )
+    a("")
+    a("**Pending.**")
+    a("")
+    a("- LLM-backed runner (v1 and v2 prompts on a model): pending run. Command: `make llm`.")
+    imported = [j for j in card["judges"] if j["imported"]]
+    a(
+        f"- Judge criteria: {len(imported)} imported of {len(card['judges'])} listed; "
+        "pending human labels (none is ACCEPTED upstream)."
+    )
+    a(
+        "- H1 deployment-lead read-through: pending human labels "
+        "(evals/human_review/PENDING_HUMAN_LABELS.csv)."
+    )
+    for name, state in import_status().items():
+        a(f"- Import {name}: {state}.")
+    a("")
+    a(END)
+    return "\n".join(lines) + "\n"
+
+
+def _run(cmd: list[str]) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unavailable"
+
+
+def provenance() -> str:
+    sha = _run(["git", "-C", str(REPO), "rev-parse", "HEAD"])
+    dirty = _run(["git", "-C", str(REPO), "status", "--porcelain", "--untracked-files=no"])
+    cfg = load_sampler_config()
+    tools = [
+        f"python {platform.python_version()}",
+        _run(["uv", "--version"]),
+        _run(["rustc", "--version"]),
+        _run(["cargo", "--version"]),
+        f"pandas {pkg_version('pandas')}",
+        f"numpy {pkg_version('numpy')}",
+        f"pyarrow {pkg_version('pyarrow')}",
+        f"pydantic {pkg_version('pydantic')}",
+        f"shipcard-gate {_gate_version()}",
+    ]
+    now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return "\n".join(
+        [
+            "<!-- provenance:start -->",
+            f"- Command: `{COMMAND}`",
+            f"- Git SHA of the code: {sha}",
+            f"- Tracked files changed when run: {'none' if not dirty else 'yes (see git status)'}",
+            f"- Seeds: sampler {cfg.seed} (k = {cfg.k}); seller-event stream "
+            f"{_stream_seed()} (feedback/params.yaml)",
+            f"- Generated (UTC): {now}",
+            f"- Tools: {'; '.join(tools)}",
+            "<!-- provenance:end -->",
+        ]
+    )
+
+
+def _gate_version() -> str:
+    m = re.search(r'^version = "([^"]+)"', (REPO / "gate" / "Cargo.toml").read_text(), re.M)
+    return m.group(1) if m else "unknown"
+
+
+def _stream_seed() -> int:
+    from feedback.generator import load_params
+
+    return load_params().seed
+
+
+def extract_block(text: str) -> str | None:
+    i, j = text.find(START), text.find(END)
+    if i < 0 or j < 0:
+        return None
+    return text[i : j + len(END)] + "\n"
+
+
+def write(block: str) -> None:
+    results = (
+        "# RESULTS\n\n"
+        "Written by `make results`. Do not edit by hand: README.md copies the block between "
+        "the results markers, and CI fails if the two differ.\n\n" + provenance() + "\n\n" + block
+    )
+    (REPO / "RESULTS.md").write_text(results, "utf-8")
+    readme = REPO / "README.md"
+    text = readme.read_text("utf-8")
+    old = extract_block(text)
+    if old is None:
+        raise SystemExit("README.md has no results markers")
+    readme.write_text(text.replace(old, block), "utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true", help="fail if RESULTS.md is stale")
+    args = ap.parse_args(argv)
+    block = build_block()
+    if args.check:
+        have = extract_block((REPO / "RESULTS.md").read_text("utf-8"))
+        if have != block:
+            sys.stderr.write("RESULTS.md does not match the pipeline outputs; run make results\n")
+            return 1
+        print("RESULTS.md matches the pipeline outputs")
+        return 0
+    write(block)
+    print(block)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
