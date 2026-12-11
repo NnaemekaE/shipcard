@@ -14,8 +14,9 @@ file, and commit.
 - **Used for.** Form 8-K item codes, event dates, acceptance times, accession numbers, filing
   index links, and fiscal-year XBRL values for 12 US public companies. Company names appear
   only in two fixture tables, `data/fixture/universe.csv` and `data/fixture/entities.parquet`
-  (EDGAR's registered names); the workflow, every brief, every case, and every model request
-  use pseudonyms (Co-01 to Co-12).
+  (EDGAR's registered names), and as perturbed names (`raw_name`) in the imported
+  `data/imports/thin_coverage_accounts.jsonl`; the workflow, every brief, every case, and
+  every model request use pseudonyms (Co-01 to Co-12).
 - **How it arrives.** shipcard makes no request to sec.gov. `make fixture` reads the fixture
   that the backcast repository committed at tag `asofkit-v0.1.0` (commit
   `ca9af030d4763afa618c1db8c850ea2cb0f08f73`) with `git archive`. backcast fetched it with a
@@ -64,7 +65,8 @@ model id, run date, and prompt hash.
 
 ## Not used
 
-No GLEIF, Wikidata, or GDELT data in this version. No user CSV (a user's own file would stay
+shipcard fetches no GLEIF, Wikidata, or GDELT data in this version. GLEIF LEIs arrive only
+inside the territory-health import listed above. No user CSV (a user's own file would stay
 in the gitignored `data/user/`).
 
 ## Third-party software (installed, not redistributed)

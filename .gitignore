@@ -24,3 +24,6 @@ data/user/
 # Local secrets (API keys) never leave the machine
 .env
 .env.*
+
+# Local hygiene hash lists (tests/test_hygiene.py reads them) are never committed
+.private/
